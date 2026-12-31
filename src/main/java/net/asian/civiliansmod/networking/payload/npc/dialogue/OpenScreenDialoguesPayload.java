@@ -15,7 +15,6 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
-
 import java.util.*;
 
 public record OpenScreenDialoguesPayload(int npcId, String dialogues) implements CustomPayload {
@@ -56,7 +55,7 @@ public record OpenScreenDialoguesPayload(int npcId, String dialogues) implements
         CiviliansMod.LOGGER.info("[CiviliansMod] Dialogues received for NPC {}", npcId);
 
         MinecraftClient.getInstance().execute(() -> {
-            if (MinecraftClient.getInstance().currentScreen instanceof CustomChatScreen screen) {
+            if (MinecraftClient.getInstance().currentScreen instanceof CustomChatScreen screen && screen.isForNpc(npcId)) {
                 CiviliansMod.LOGGER.info("[CiviliansMod] Initializing CustomChatScreen after dialogue sync for NPC {}", npcId);
                 screen.fullInit(); // refresh entries
             } else {

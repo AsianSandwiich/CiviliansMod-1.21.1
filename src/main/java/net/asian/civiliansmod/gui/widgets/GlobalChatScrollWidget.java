@@ -1,6 +1,5 @@
 package net.asian.civiliansmod.gui.widgets;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.gui.CustomChatScreen;
@@ -8,51 +7,33 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.util.math.MathHelper;
-
 import java.util.ArrayList;
+import java.util.List;
 
 public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScrollContainer> {
     NPCEntity npc;
     CustomChatScreen screen;
-    boolean customMode;
 
-    public GlobalChatScrollWidget(NPCEntity npc, MinecraftClient minecraftClient, int width, int height, int x, int y, int itemHeight, CustomChatScreen screen, boolean customMode) {
+    public GlobalChatScrollWidget(NPCEntity npc, MinecraftClient minecraftClient, int width, int height, int x, int y, int itemHeight, CustomChatScreen screen) {
         super(minecraftClient, width, height, y, itemHeight);
         this.npc = npc;
         this.screen = screen;
-        this.customMode = customMode;
-        npc.getChatManager().getTranslatedDialogues(minecraftClient.getLanguageManager().getLanguage()).forEach((chatReason, strings) -> {
-            this.children().add(new ChatReasonEntryScrollContainer(npc, chatReason, strings, screen, customMode));
-        });
 
         this.setPosition(x, y);
         refreshChildren();
     }
 
-    public boolean isCustomMode() {
-        return customMode;
-    }
-
     public void refreshChildren() {
-        this.children().clear();
+        var entries = new ArrayList<ChatReasonEntryScrollContainer>();
         String language = MinecraftClient.getInstance().getLanguageManager().getLanguage();
-
-        var dialoguesMap = customMode
-                ? npc.getChatManager().getCustomDialogues()
-                : npc.getChatManager().getTranslatedDialogues(language);
-
-        dialoguesMap.forEach((chatReason, strings) -> {
-            // add allways
-            if (strings == null) strings = new ArrayList<>();
-            this.children().add(new ChatReasonEntryScrollContainer(npc, chatReason, strings, screen, customMode));
-        });
-
-        // add placeholder
-        if (dialoguesMap.isEmpty() && customMode) {
-            for (NpcChat.ChatReason reason : NpcChat.ChatReason.values()) {
-                this.children().add(new ChatReasonEntryScrollContainer(npc, reason, new ArrayList<>(), screen, true));
-            }
+        var dialogues = npc.getChatManager().getTranslatedDialogues(language);
+        var legacy = npc.getChatManager().getCustomDialogues();
+        for (NpcChat.ChatReason reason : NpcChat.ChatReason.values()) {
+            entries.add(new ChatReasonEntryScrollContainer(npc, reason, dialogues.getOrDefault(reason, List.of()),
+                    legacy.getOrDefault(reason, List.of()), screen));
         }
+        clearEntries();
+        entries.forEach(this::addEntry);
     }
 
     @Override
@@ -68,7 +49,7 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
     }
 
     protected void renderScrollBar(DrawContext context) {
-        if (this.visible) {
+        if (this.visible && getMaxScrollY() > 0) {
             int contentHeight = getTotalContentHeight();
             int visibleHeight = this.height;
 
@@ -127,7 +108,7 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
 
     @Override
     public int getMaxScrollY() {
-        return getTotalContentHeight() - this.getHeight();
+        return Math.max(0, getTotalContentHeight() - this.getHeight());
     }
 
     @Override
@@ -136,29 +117,17 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
     }
 
     @Override
-    public void onClick(double mouseX, double mouseY) {
-        this.children().forEach(dialogueEntryScrollContainer -> {
-            if (dialogueEntryScrollContainer.onClick(mouseX, mouseY)) {
-                return;
-            }
-            if (dialogueEntryScrollContainer.open) {
-                dialogueEntryScrollContainer.entries.forEach(entry -> {
-                    entry.dialogueEntryList.forEach(dialogueEntry -> {
-                        dialogueEntry.onClick(mouseX, mouseY);
-                    });
-                });
-            }
-        });
-    }
-
-    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!this.isMouseOver(mouseX, mouseY)) return false;
 
-        for (ChatReasonEntryScrollContainer container : this.children()) {
-            if (container.mouseClicked(mouseX, mouseY, button)) {
-                return true;
+        int y = getY() - (int) getScrollY();
+        for (ChatReasonEntryScrollContainer container : children()) {
+            if (mouseY >= y && mouseY < y + container.getHeight()) {
+                boolean handled = container.mouseClicked(mouseX, mouseY, button);
+                setScrollY(getScrollY());
+                return handled;
             }
+            y += container.getHeight();
         }
 
         return false;

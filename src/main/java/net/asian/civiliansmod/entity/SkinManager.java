@@ -1,15 +1,14 @@
 package net.asian.civiliansmod.entity;
 
 import com.mojang.serialization.Codec;
-import net.minecraft.util.dynamic.Codecs;
 import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.util.NPCUtil;
 import net.asian.civiliansmod.util.SkinIdentifier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
-
 import java.util.Optional;
 
 public class SkinManager {
@@ -19,17 +18,17 @@ public class SkinManager {
 
     private int baseVariant;
     private boolean slim;
-    private boolean defaultSkin;
+    public static final int WIDE_VARIANT_COUNT = 44;
+    public static final int BASE_VARIANT_COUNT = 88;
 
     private final NPCEntity npcEntity;
 
     public SkinManager(NPCEntity npcEntity) {
         this.npcEntity = npcEntity;
-        this.defaultSkin = true;
 
         // random basevariant
-        this.baseVariant = npcEntity.getRandom().nextInt(88);
-        this.slim = this.baseVariant > 43;
+        this.baseVariant = npcEntity.getRandom().nextInt(BASE_VARIANT_COUNT);
+        this.slim = this.baseVariant >= WIDE_VARIANT_COUNT;
 
         // random name
         if (npcEntity.nameManager != null) {
@@ -49,6 +48,8 @@ public class SkinManager {
 
     public void setBaseVariant(int baseVariant) {
         this.baseVariant = baseVariant;
+        this.slim = baseVariant >= WIDE_VARIANT_COUNT;
+        this.skinByteArray = null;
     }
 
     public void setSkinByteArray(byte[] skinByteArray) {
@@ -58,6 +59,7 @@ public class SkinManager {
     @Environment(EnvType.CLIENT)
     public void setIdSkin(SkinIdentifier skin) {
         this.skinIdentifier = skin;
+        this.slim = skin.slim();
     }
 
     @Environment(EnvType.CLIENT)
@@ -71,14 +73,18 @@ public class SkinManager {
     void writeView(WriteView writeView) {
         writeView.putInt("basevariat", baseVariant);
         if (skinByteArray != null) {
+            writeView.putBoolean("slim_skin", slim);
             writeView.put("skin", Skin.CODEC, new Skin(skinByteArray));
         }
     }
 
     void readNbt(ReadView readView) {
-        this.baseVariant = readView.getInt("basevariat", 0);
+        setBaseVariant(readView.getInt("basevariat", 0));
         Optional<Skin> skin = readView.read("skin", Skin.CODEC);
-        skin.ifPresent(s -> this.skinByteArray = s.skin);
+        skin.ifPresent(s -> {
+            this.skinByteArray = s.skin;
+            this.slim = readView.getBoolean("slim_skin", slim);
+        });
     }
 
     public static class Skin {
@@ -101,6 +107,6 @@ public class SkinManager {
         return slim;
     }
     public boolean isDefaultSkin() {
-        return defaultSkin;
+        return skinIdentifier == null ? skinByteArray == null : !skinIdentifier.custom();
     }
 }

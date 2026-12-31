@@ -23,6 +23,4 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}
       - name: Run tests
-        run: |
-          chmod +x gradlew
-          ./gradlew test
+        run: .\gradlew.bat test

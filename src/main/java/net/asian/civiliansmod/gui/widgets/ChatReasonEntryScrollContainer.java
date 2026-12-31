@@ -1,11 +1,9 @@
 package net.asian.civiliansmod.gui.widgets;
 
-import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.gui.CustomChatScreen;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
@@ -13,34 +11,35 @@ import net.minecraft.client.gui.Selectable;
 import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
-import org.joml.Matrix3x2f;
-import org.joml.Matrix4f;
-
 import java.util.ArrayList;
 import java.util.List;
 
 public class ChatReasonEntryScrollContainer extends ElementListWidget.Entry<ChatReasonEntryScrollContainer> {
     List<DialogueRowEntry> entries = new ArrayList<>();
-    boolean customMode;
     boolean open = true;
     NpcChat.ChatReason chatReason;
 
     OpenWidget openWidget;
 
-    public ChatReasonEntryScrollContainer(NPCEntity npc, final NpcChat.ChatReason chatReason, List<String> strings, CustomChatScreen screen, boolean customMode) {
+    public ChatReasonEntryScrollContainer(NPCEntity npc, NpcChat.ChatReason chatReason,
+                                          List<String> strings, List<String> legacy, CustomChatScreen screen) {
         this.chatReason = chatReason;
-        this.customMode = customMode;
-        for (int i = 0; i < strings.size(); i += 2) {
-            entries.add(new DialogueRowEntry(npc, chatReason, strings.subList(i, Math.min(i + 2, strings.size())), i, screen, customMode));
-        }
-        if (strings.size() % 2 == 0) {
-            entries.add(new DialogueRowEntry(npc, chatReason, new ArrayList<>(), strings.size(), screen, customMode));
-        }
-        if (customMode && strings.isEmpty()) {
-            entries.add(new DialogueRowEntry(npc, chatReason, new ArrayList<>(), 0, screen, true));
+        List<AbstractDialogueEntry> items = new ArrayList<>();
+        addDialogueEntries(items, npc, chatReason, strings, screen, false);
+        addDialogueEntries(items, npc, chatReason, legacy, screen, true);
+        items.add(new AddDialogueEntry(npc, 0, 0, 112, 12, chatReason, screen, false));
+        for (int i = 0; i < items.size(); i += 2) {
+            entries.add(new DialogueRowEntry(items.subList(i, Math.min(i + 2, items.size()))));
         }
 
         openWidget = new OpenWidget(0, 0, 10, 10, this, button -> open = !open);
+    }
+
+    private static void addDialogueEntries(List<AbstractDialogueEntry> items, NPCEntity npc, NpcChat.ChatReason reason,
+                                           List<String> lines, CustomChatScreen screen, boolean legacyCustom) {
+        for (int i = 0; i < lines.size(); i++) {
+            items.add(new DialogueEntry(npc, screen, reason, lines.get(i), i, legacyCustom));
+        }
     }
 
     @Override
@@ -83,30 +82,15 @@ public class ChatReasonEntryScrollContainer extends ElementListWidget.Entry<Chat
         return 15 + (open ? (entries.size() * 15) : 0);
     }
 
-    public boolean onClick(double mouseX, double mouseY) {
-        //click on arrow
-        if (openWidget.isMouseOver(mouseX, mouseY)) {
-            openWidget.mouseClicked(mouseX, mouseY, 0);
-            return true;
-        }
-
-        if (!open || entries.isEmpty()) return false;
-
-        for (DialogueRowEntry row : entries) {
-            if (row.mouseClicked(mouseX, mouseY, 0)) {
-                return true;
-            }
-            for (AbstractDialogueEntry dialogue : row.dialogueEntryList) {
-                if (dialogue.mouseClicked(mouseX, mouseY, 0)) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return this.onClick(mouseX, mouseY);
+        if (button != 0) return false;
+        if (openWidget.isMouseOver(mouseX, mouseY)) return openWidget.mouseClicked(mouseX, mouseY, button);
+        if (!open) return false;
+        for (DialogueRowEntry row : entries) {
+            if (row.mouseClicked(mouseX, mouseY, button)) return true;
+        }
+        return false;
     }
 
     public void setOpen(boolean open) {

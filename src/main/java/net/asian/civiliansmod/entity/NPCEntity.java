@@ -1,10 +1,26 @@
 package net.asian.civiliansmod.entity;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ai.pathing.EntityNavigation;
+import net.minecraft.entity.ai.pathing.MobNavigation;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.EntityDimensions;
+import net.minecraft.registry.tag.DamageTypeTags;
+import net.minecraft.component.type.NbtComponent;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.util.Unit;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Identifier;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.network.packet.CustomPayload;
+import net.asian.civiliansmod.entity.goal.NPCWanderGoal;
+import net.minecraft.entity.ai.goal.LookAtEntityGoal;
+import net.asian.civiliansmod.entity.goal.NPCFollowPlayerGoal;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.server.world.ServerWorld;
 import net.asian.civiliansmod.CiviliansMod;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.asian.civiliansmod.CiviliansMod;
-import net.asian.civiliansmod.chat.DefaultChat;
 import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.goal.CustomDoorGoal;
 import net.asian.civiliansmod.entity.goal.NPCAttackGoal;
@@ -12,9 +28,6 @@ import net.asian.civiliansmod.entity.goal.NPCDefendOwnerGoal;
 import net.asian.civiliansmod.gui.CustomNPCScreen;
 import net.asian.civiliansmod.gui.DefaultNPCScreen;
 import net.asian.civiliansmod.gui.SlimNPCScreen;
-import java.util.Arrays;
-import net.asian.civiliansmod.networking.payload.npc.dialogue.ClientDialogueSyncPayload;
-import net.asian.civiliansmod.networking.payload.npc.dialogue.DialogueSyncPayload;
 import net.asian.civiliansmod.networking.payload.npc.dialogue.OpenScreenDialoguesPayload;
 import net.asian.civiliansmod.networking.payload.npc.skin.ClientNpcSkinPayload;
 import net.asian.civiliansmod.networking.payload.npc.skin.SyncSkinPayload;
@@ -22,69 +35,54 @@ import net.asian.civiliansmod.util.NPCUtil;
 import net.asian.civiliansmod.util.SkinIdentifier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.Uuids;
 import net.minecraft.entity.ai.goal.*;
-import net.minecraft.entity.attribute.DefaultAttributeContainer;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.data.DataTracker;
+import net.minecraft.text.Text;
+import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
+import net.minecraft.entity.data.DataTracker;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Hand;
+import net.minecraft.util.ActionResult;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.PathAwareEntity;
+import net.minecraft.entity.attribute.DefaultAttributeContainer;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.ai.goal.LookAroundGoal;
+import net.minecraft.entity.ai.goal.RevengeGoal;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtString;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
-import net.minecraft.server.network.EntityTrackerEntry;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.world.World;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.util.Uuids;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.NotNull;
-
-import java.io.IOException;
 import java.util.*;
-import java.util.function.BiConsumer;
 
 public class NPCEntity extends PathAwareEntity {
-    private float targetYaw = 0.0F;
-    private boolean isTurning = false;
-    private int lookAtPlayerTicks = 0;
     private static final TrackedData<Boolean> IS_PAUSED = DataTracker.registerData(NPCEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private int regenerationCooldown = 0;
     private static final TrackedData<Boolean> IS_FOLLOWING = DataTracker.registerData(NPCEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
 
     // NEW: Battle Buddy Mode
     private static final TrackedData<Boolean> IS_BATTLE_BUDDY = DataTracker.registerData(NPCEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private float originalMaxHealth = 20.0F;
-    private PlayerEntity owner = null;
+    private static final TrackedData<Boolean> IS_DOWNED = DataTracker.registerData(NPCEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final String BATTLE_SWORD_TAG = "civiliansmod_battle_sword";
+    private static final EntityAttributeModifier BATTLE_HEALTH = new EntityAttributeModifier(
+            Identifier.of(CiviliansMod.MOD_ID, "battle_health"), 20, EntityAttributeModifier.Operation.ADD_VALUE);
+    private ItemStack stowedMainHand = ItemStack.EMPTY;
+    private UUID followPlayerUuid;
+    private boolean followSingleplayerHost;
 
     // NEW: Wander Radius
+    private Vec3d wanderCenter;
     private static final TrackedData<Float> WANDER_RADIUS = DataTracker.registerData(NPCEntity.class, TrackedDataHandlerRegistry.FLOAT);
 
     // NEW: Trade Preset
     private static final TrackedData<String> TRADE_PRESET = DataTracker.registerData(NPCEntity.class, TrackedDataHandlerRegistry.STRING);
-
-    int updateDialoguesTicks = 0;
 
     Set<UUID> sent;
 
@@ -108,32 +106,27 @@ public class NPCEntity extends PathAwareEntity {
     @Override
     public void onSpawnPacket(EntitySpawnS2CPacket packet) {
         super.onSpawnPacket(packet);
-        SkinIdentifier skinIdentifier = NPCUtil.waitingSync.get(this.getId());
+        SkinIdentifier skinIdentifier = NPCUtil.waitingSync.remove(this.getId());
         if (skinIdentifier != null) {
             this.skinManager.setIdSkin(skinIdentifier);
         }
 
-        updateDialoguesTicks = 10;
     }
 
-    @Override
-    public Packet<ClientPlayPacketListener> createSpawnPacket(EntityTrackerEntry entityTrackerEntry) {
-        if (this.skinManager.getSkinByteArray() == null) {
-            for (ServerPlayerEntity player : Objects.requireNonNull(this.getWorld().getServer()).getPlayerManager().getPlayerList()) {
-                ServerPlayNetworking.send(player, new SyncSkinPayload(this.getId(), this.skinManager.getBaseVariant()));
-            }
-        } else {
-            for (ServerPlayerEntity player : Objects.requireNonNull(this.getWorld().getServer()).getPlayerManager().getPlayerList()) {
-                ServerPlayNetworking.send(player, new ClientNpcSkinPayload(this.getId(), this.skinManager.isSlimModel(), this.skinManager.getSkinByteArray()));
-            }
+    public void syncSkinTo(ServerPlayerEntity player) {
+        byte[] customSkin = skinManager.getSkinByteArray();
+        CustomPayload payload = customSkin == null
+                ? new SyncSkinPayload(getId(), skinManager.getBaseVariant())
+                : new ClientNpcSkinPayload(getId(), skinManager.isSlimModel(), customSkin);
+        if (ServerPlayNetworking.canSend(player, payload.getId())) {
+            ServerPlayNetworking.send(player, payload);
         }
-        return super.createSpawnPacket(entityTrackerEntry);
     }
 
     public NPCEntity(EntityType<? extends PathAwareEntity> entityType, World world) {
         super(entityType, world);
 
-        if (!this.getWorld().isClient) {
+        if (!this.getWorld().isClient()) {
             this.setCustomNameVisible(true);
             this.sent = new HashSet<>();
         } else {
@@ -148,6 +141,7 @@ public class NPCEntity extends PathAwareEntity {
         builder.add(IS_PAUSED, false);
         builder.add(IS_FOLLOWING, false);
         builder.add(IS_BATTLE_BUDDY, false);
+        builder.add(IS_DOWNED, false);
         builder.add(WANDER_RADIUS, 16.0F); // Default 16 block radius
         builder.add(TRADE_PRESET, "none"); // Default no trade preset
     }
@@ -162,29 +156,131 @@ public class NPCEntity extends PathAwareEntity {
         return this.dataTracker.get(IS_BATTLE_BUDDY);
     }
 
-    public void setBattleBuddy(boolean battleBuddy) {
-        this.dataTracker.set(IS_BATTLE_BUDDY, battleBuddy);
-        if (battleBuddy) {
-            // Store original health
-            this.originalMaxHealth = this.getMaxHealth();
-            // Boost HP for battle mode
-            this.getAttributeInstance(EntityAttributes.MAX_HEALTH).setBaseValue(40.0);
-            this.setHealth(40.0F);
+    public boolean isDowned() {
+        return dataTracker.get(IS_DOWNED);
+    }
+
+    @Override
+    protected boolean isImmobile() {
+        return isDowned() || super.isImmobile();
+    }
+
+    @Override
+    public boolean isPushable() {
+        return !isDowned() && super.isPushable();
+    }
+
+    @Override
+    public void pushAwayFrom(Entity other) {
+        // Let civilians on a route pass each other in single-block corridors.
+        if (other instanceof NPCEntity civilian
+                && (!getNavigation().isIdle() || !civilian.getNavigation().isIdle())) return;
+        super.pushAwayFrom(other);
+    }
+
+    @Override
+    protected EntityDimensions getBaseDimensions(EntityPose pose) {
+        EntityDimensions standing = super.getBaseDimensions(pose);
+        return isDowned() ? standing.scaled(1.0F, 0.30F) : standing;
+    }
+
+    @Override
+    public void onTrackedDataSet(TrackedData<?> accessor) {
+        super.onTrackedDataSet(accessor);
+        if (IS_DOWNED.equals(accessor)) calculateDimensions();
+    }
+
+    private void setDowned(boolean downed) {
+        dataTracker.set(IS_DOWNED, downed);
+        if (downed) {
+            getNavigation().stop();
+            setTarget(null);
+            setVelocity(new Vec3d(0, Math.min(0, getVelocity().y), 0));
+        }
+    }
+
+    public boolean canEnterBattleMode() {
+        return isFollowing() && !isPaused();
+    }
+
+    public void setBattleBuddy(boolean enabled) {
+        boolean active = enabled && canEnterBattleMode();
+        boolean wasActive = isBattleBuddy();
+        dataTracker.set(IS_BATTLE_BUDDY, active);
+        if (getWorld().isClient()) return;
+
+        var health = getAttributeInstance(EntityAttributes.MAX_HEALTH);
+        if (active) {
+            boolean wasBoosted = health.hasModifier(BATTLE_HEALTH.id());
+            if (!wasBoosted) health.addPersistentModifier(BATTLE_HEALTH);
+            if (!wasActive && !wasBoosted) setHealth(getMaxHealth());
+            equipBattleSword();
         } else {
-            // Restore original health
-            this.getAttributeInstance(EntityAttributes.MAX_HEALTH).setBaseValue(this.originalMaxHealth);
-            if (this.getHealth() > this.originalMaxHealth) {
-                this.setHealth(this.originalMaxHealth);
+            if (health.hasModifier(BATTLE_HEALTH.id())) {
+                health.removeModifier(BATTLE_HEALTH.id());
+                setHealth(Math.min(getHealth(), getMaxHealth()));
+            }
+            putAwayBattleSword();
+            if (wasActive) {
+                setTarget(null);
+                getNavigation().stop();
             }
         }
     }
 
-    public void setOwner(PlayerEntity player) {
-        this.owner = player;
+    private void equipBattleSword() {
+        if (hasBattleSword()) return;
+        stowedMainHand = getMainHandStack();
+        ItemStack sword = new ItemStack(Items.STONE_SWORD);
+        sword.set(DataComponentTypes.UNBREAKABLE, Unit.INSTANCE);
+        NbtComponent.set(DataComponentTypes.CUSTOM_DATA, sword, tag -> tag.putBoolean(BATTLE_SWORD_TAG, true));
+        equipStack(EquipmentSlot.MAINHAND, sword);
     }
 
-    public PlayerEntity getOwner() {
-        return this.owner;
+    private boolean hasBattleSword() {
+        return getMainHandStack().getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT)
+                .copyNbt().getBoolean(BATTLE_SWORD_TAG, false);
+    }
+
+    private void putAwayBattleSword() {
+        if (!hasBattleSword()) return;
+        equipStack(EquipmentSlot.MAINHAND, stowedMainHand);
+        stowedMainHand = ItemStack.EMPTY;
+    }
+
+    @Override
+    protected void dropEquipment(ServerWorld level, DamageSource source, boolean recentlyHit) {
+        putAwayBattleSword();
+        super.dropEquipment(level, source, recentlyHit);
+    }
+
+    public PlayerEntity getFollowPlayer() {
+        PlayerEntity assigned = followPlayerUuid == null ? null : getWorld().getPlayerByUuid(followPlayerUuid);
+        if (!(getWorld() instanceof ServerWorld serverLevel)) return assigned;
+
+        var server = serverLevel.getServer();
+        var profile = server.getHostProfile();
+        if (profile == null) return assigned;
+
+        if (followSingleplayerHost) return serverLevel.getPlayerByUuid(profile.getId());
+        if (assigned != null) return assigned;
+
+        // Older saves lack the host flag. Private IDE launches can generate a new offline profile each time.
+        boolean oldLocalAssignment = followPlayerUuid == null
+                || FabricLoader.getInstance().isDevelopmentEnvironment();
+        return !server.isRemote() && oldLocalAssignment ? serverLevel.getPlayerByUuid(profile.getId()) : null;
+    }
+
+    public void updateFollowPlayer(boolean following, PlayerEntity player) {
+        if (!following) {
+            followPlayerUuid = null;
+            followSingleplayerHost = false;
+        } else if (!isFollowing() || followPlayerUuid == null || getFollowPlayer() == player) {
+            followPlayerUuid = player.getUuid();
+            var profile = getWorld() instanceof ServerWorld serverLevel ? serverLevel.getServer().getHostProfile() : null;
+            followSingleplayerHost = profile != null && profile.getId().equals(followPlayerUuid);
+        }
+        setFollowing(following);
     }
 
     // NEW: Wander Radius getters/setters
@@ -193,7 +289,20 @@ public class NPCEntity extends PathAwareEntity {
     }
 
     public void setWanderRadius(float radius) {
-        this.dataTracker.set(WANDER_RADIUS, Math.max(1.0F, Math.min(radius, 64.0F))); // Clamp between 1-64
+        if (!Float.isFinite(radius)) return;
+        float clamped = MathHelper.clamp(radius, 1.0F, 64.0F);
+        if (clamped != getWanderRadius() && !getWorld().isClient()) {
+            wanderCenter = getPos();
+            getNavigation().stop();
+        }
+        dataTracker.set(WANDER_RADIUS, clamped);
+    }
+
+    public Vec3d getWanderCenter() {
+        if (wanderCenter == null) {
+            wanderCenter = getPos();
+        }
+        return wanderCenter;
     }
 
     // NEW: Trade Preset getters/setters
@@ -211,6 +320,7 @@ public class NPCEntity extends PathAwareEntity {
 
     public void setFollowing(boolean following) {
         this.dataTracker.set(IS_FOLLOWING, following);
+        if (!following && isBattleBuddy()) setBattleBuddy(false);
     }
 
     public boolean isPaused() {
@@ -219,6 +329,10 @@ public class NPCEntity extends PathAwareEntity {
 
     public void setPaused(boolean paused) {
         this.dataTracker.set(IS_PAUSED, paused);
+        if (paused && isBattleBuddy()) setBattleBuddy(false);
+        if (paused && !getWorld().isClient()) {
+            getNavigation().stop();
+        }
     }
 
     @Override
@@ -228,13 +342,25 @@ public class NPCEntity extends PathAwareEntity {
         writeView.putBoolean("IsPaused", this.isPaused());
         writeView.putBoolean("IsFollowing", this.isFollowing());
         writeView.putBoolean("IsBattleBuddy", this.isBattleBuddy());
+        if (isDowned()) writeView.putBoolean("IsDowned", true);
         writeView.putFloat("WanderRadius", this.getWanderRadius());
+        writeView.put("WanderCenter", Vec3d.CODEC, getWanderCenter());
         writeView.putString("TradePreset", this.getTradePreset());
         writeView.put("dialogues", Dialogue.Dialogues.CODEC, Dialogue.Dialogues.fromMap(chatManager.getDialogues()));
+        if (!chatManager.getCustomDialogues().isEmpty()) {
+            writeView.put("CustomDialogues", Dialogue.LanguageDialogue.CODEC,
+                    Dialogue.LanguageDialogue.fromMap(chatManager.getCustomDialogues()));
+        }
         this.skinManager.writeView(writeView);
 
-        if (this.owner != null) {
-            writeView.put("OwnerUUID", Uuids.CODEC, this.owner.getUuid());
+        if (!stowedMainHand.isEmpty()) {
+            writeView.put("StowedMainHand", ItemStack.CODEC, stowedMainHand);
+        }
+        if (followPlayerUuid != null) {
+            writeView.put("FollowPlayerUUID", com.mojang.serialization.Codec.withAlternative(Uuids.CODEC, Uuids.STRING_CODEC), followPlayerUuid);
+        }
+        if (followSingleplayerHost) {
+            writeView.putBoolean("FollowSingleplayerHost", true);
         }
     }
 
@@ -243,20 +369,26 @@ public class NPCEntity extends PathAwareEntity {
         super.readCustomData(readView);
         this.setPaused(readView.getBoolean("IsPaused", false));
         this.setFollowing(readView.getBoolean("IsFollowing", false));
-        this.setBattleBuddy(readView.getBoolean("IsBattleBuddy", false));
+        stowedMainHand = readView.read("StowedMainHand", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        boolean savedBattleMode = readView.getBoolean("IsBattleBuddy", false);
+        var health = getAttributeInstance(EntityAttributes.MAX_HEALTH);
+        if (savedBattleMode && !health.hasModifier(BATTLE_HEALTH.id()) && health.getBaseValue() == 40.0) {
+            // Older saves stored the boost in the base attribute.
+            health.setBaseValue(20.0);
+            health.addPersistentModifier(BATTLE_HEALTH);
+        }
+        this.setBattleBuddy(savedBattleMode);
+        setDowned(isBattleBuddy() && readView.getBoolean("IsDowned", false));
         this.setWanderRadius(readView.getFloat("WanderRadius", 16.0F));
+        wanderCenter = readView.read("WanderCenter", Vec3d.CODEC).orElse(getPos());
         this.setTradePreset(readView.getString("TradePreset", "none"));
 
         this.chatManager.setFromReadView(readView);
         this.skinManager.readNbt(readView);
 
-        UUID ownerUuid = readView.read("OwnerUUID", Uuids.CODEC).orElse(null);
-        if (ownerUuid != null && this.getWorld() != null && !this.getWorld().isClient) {
-            PlayerEntity player = this.getWorld().getPlayerByUuid(ownerUuid);
-            if (player != null) {
-                this.owner = player;
-            }
-        }
+        followSingleplayerHost = readView.getBoolean("FollowSingleplayerHost", false);
+        followPlayerUuid = readView.read("FollowPlayerUUID", com.mojang.serialization.Codec.withAlternative(Uuids.CODEC, Uuids.STRING_CODEC))
+                .or(() -> readView.read("OwnerUUID", com.mojang.serialization.Codec.withAlternative(Uuids.CODEC, Uuids.STRING_CODEC))).orElse(null);
     }
 
     public static DefaultAttributeContainer.Builder createAttributes() {
@@ -267,50 +399,35 @@ public class NPCEntity extends PathAwareEntity {
     }
 
     @Override
+    protected EntityNavigation createNavigation(World level) {
+        MobNavigation navigation = new MobNavigation(this, level);
+        navigation.getNodeMaker().setCanEnterOpenDoors(true);
+        navigation.getNodeMaker().setCanOpenDoors(true);
+        return navigation;
+    }
+
+    @Override
     protected void initGoals() {
         super.initGoals();
 
         // Battle Buddy goals (highest priority when active)
-        this.goalSelector.add(1, new NPCDefendOwnerGoal(this));
+        this.targetSelector.add(1, new NPCDefendOwnerGoal(this));
         this.goalSelector.add(2, new NPCAttackGoal(this, 1.0, false));
 
+        this.goalSelector.add(3, new NPCFollowPlayerGoal(this));
+
         // Regular goals
-        this.goalSelector.add(3, new WanderAroundFarGoal(this, 0.7) {
-            @Override
-            public boolean canStart() {
-                // Don't wander if paused, following, or in battle buddy mode
-                if (isPaused() || isFollowing() || isBattleBuddy()) {
-                    return false;
-                }
-                return super.canStart();
-            }
-
-            @Override
-            protected Vec3d getWanderTarget() {
-                // Respect wander radius
-                float radius = getWanderRadius();
-                Vec3d currentPos = NPCEntity.this.getPos();
-
-                // Get random position within radius
-                Random random = NPCEntity.this.getRandom();
-                double angle = random.nextDouble() * 2 * Math.PI;
-                double distance = random.nextDouble() * radius;
-
-                double x = currentPos.x + Math.cos(angle) * distance;
-                double z = currentPos.z + Math.sin(angle) * distance;
-
-                return new Vec3d(x, currentPos.y, z);
-            }
-        });
+        this.goalSelector.add(4, new NPCWanderGoal(this));
 
         this.goalSelector.add(6, new CustomDoorGoal(this));
-        this.goalSelector.add(4, new LookAroundGoal(this));
+        this.goalSelector.add(5, new LookAtEntityGoal(this, PlayerEntity.class, 4.0F, 1.0F));
+        this.goalSelector.add(7, new LookAroundGoal(this));
 
         // Target selector for battle buddy
-        this.targetSelector.add(1, new RevengeGoal(this) {
+        this.targetSelector.add(2, new RevengeGoal(this) {
             @Override
             public boolean canStart() {
-                return isBattleBuddy() && super.canStart();
+                return !isDowned() && isBattleBuddy() && getAttacker() != getFollowPlayer() && super.canStart();
             }
         });
     }
@@ -327,6 +444,23 @@ public class NPCEntity extends PathAwareEntity {
 
     @Override
     protected ActionResult interactMob(PlayerEntity player, Hand hand) {
+        if (!isDowned()) return interactStanding(player, hand);
+        if (hand != Hand.MAIN_HAND) return ActionResult.PASS;
+        if (!getWorld().isClient()) {
+            if (getFollowPlayer() == player) {
+                setHealth(getMaxHealth());
+                timeUntilRegen = 20;
+                hurtTime = 0;
+                setDowned(false);
+                player.sendMessage(Text.translatable("civilians.battle_buddy.revived", getDisplayName()), true);
+            } else {
+                player.sendMessage(Text.translatable("civilians.battle_buddy.revive_owner_only"), true);
+            }
+        }
+        return ActionResult.SUCCESS;
+    }
+
+    private ActionResult interactStanding(PlayerEntity player, Hand hand) {
         CiviliansMod.LOGGER.info("[CiviliansMod] NPC interacted: {}", this.getId());
 
         if (hand != Hand.MAIN_HAND) return ActionResult.PASS;
@@ -344,10 +478,6 @@ public class NPCEntity extends PathAwareEntity {
         if (player.isSneaking()) {
             if (!this.getWorld().isClient()) {
                 this.getNavigation().stop();
-
-                double dx = player.getX() - this.getX();
-                double dz = player.getZ() - this.getZ();
-                this.lookAtPlayerTicks = 60;
 
                 if (player instanceof ServerPlayerEntity serverPlayer && !hasSentTo(player.getUuid())) {
                     markSentTo(player.getUuid());
@@ -369,15 +499,48 @@ public class NPCEntity extends PathAwareEntity {
         } else {
             if (!this.getWorld().isClient()) {
                 this.getNavigation().stop();
-                Text nameText = this.getCustomName();
-                String npcName = nameText != null ? nameText.getString() : "NPC";
-                String dialogue = getChatManager().getRandomChat(
-                        CiviliansMod.playerLanguages.get(player.getUuid()),
-                        net.asian.civiliansmod.chat.NpcChat.ChatReason.INTERACT);
-                player.sendMessage(Text.literal(npcName + ": " + dialogue), true);
+                speakTo(player, NpcChat.ChatReason.INTERACT);
             }
             return ActionResult.SUCCESS;
         }
+    }
+
+    @Override
+    protected void applyDamage(ServerWorld level, DamageSource source, float amount) {
+        super.applyDamage(level, source, amount);
+        // Damage has been applied, but vanilla has not started death processing yet.
+        if (isBattleBuddy() && getHealth() <= 0 && source.getAttacker() instanceof MobEntity
+                && !source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            setHealth(1.0F);
+            setDowned(true);
+            PlayerEntity owner = getFollowPlayer();
+            if (owner != null) {
+                owner.sendMessage(Text.translatable("civilians.battle_buddy.downed", getDisplayName(), Text.keybind("key.use")), true);
+            }
+        }
+    }
+
+    @Override
+    public boolean isInvulnerableTo(ServerWorld level, DamageSource source) {
+        return ((isPaused() || isDowned()) && !source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY))
+                || super.isInvulnerableTo(level, source);
+    }
+
+    @Override
+    public boolean damage(ServerWorld level, DamageSource source, float amount) {
+        boolean hurt = super.damage(level, source, amount);
+        if (hurt && isDowned()) setVelocity(new Vec3d(0, Math.min(0, getVelocity().y), 0));
+        if (hurt && source.getAttacker() instanceof ServerPlayerEntity attacker) {
+            speakTo(attacker, NpcChat.ChatReason.HURT);
+        }
+        return hurt;
+    }
+
+    private void speakTo(PlayerEntity player, NpcChat.ChatReason reason) {
+        String language = CiviliansMod.playerLanguages.getOrDefault(player.getUuid(), "en_us");
+        String dialogue = chatManager.getRandomChat(language, reason);
+        Text name = getCustomName();
+        player.sendMessage(Text.literal((name == null ? "NPC" : name.getString()) + ": " + dialogue), true);
     }
 
     @Environment(EnvType.CLIENT)

@@ -14,7 +14,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import net.minecraft.client.MinecraftClient;
 import net.asian.civiliansmod.gui.CustomChatScreen;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -112,7 +111,7 @@ public record DialogueSyncPayload(int npcId, String info) implements CustomPaylo
             client.execute(() -> {
                 // sync again later
                 client.execute(() -> {
-                    if (client.currentScreen instanceof CustomChatScreen screen) {
+                    if (client.currentScreen instanceof CustomChatScreen screen && screen.isForNpc(npcId)) {
                         CiviliansMod.LOGGER.info("[CiviliansMod] Refreshing CustomChatScreen after dialogue sync for NPC " + npcId);
                         screen.fullInit();
                     }

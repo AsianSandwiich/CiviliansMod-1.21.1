@@ -13,7 +13,7 @@ import sys
 def read_minecraft_version(file_path='gradle.properties'):
     if not os.path.exists(file_path):
         print(f"gradle.properties not found at {file_path}", file=sys.stderr)
-           sys.exit(1)
+        sys.exit(1)
 
     with open(file_path, 'r') as f:
         for line in f:

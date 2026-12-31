@@ -50,6 +50,7 @@ public class CiviliansModClient implements ClientModInitializer {
         });
 
         CustomS2CNetworking.intialize();
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> NPCUtil.clearSyncedSkins(client)));
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             String lang = client.getLanguageManager().getLanguage();

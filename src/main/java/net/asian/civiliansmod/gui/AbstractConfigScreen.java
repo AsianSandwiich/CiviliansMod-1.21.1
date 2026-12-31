@@ -1,6 +1,5 @@
 package net.asian.civiliansmod.gui;
 
-import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.gui.widgets.TextButtonWidget;
 import net.asian.civiliansmod.networking.payload.npc.dialogue.ClientDialogueSyncPayload;
@@ -19,8 +18,13 @@ public class AbstractConfigScreen extends Screen {
 
 
     @Override
+    public boolean shouldPause() { return false; }
+
+    protected int panelCenterX() { return width / 2; }
+
+    @Override
     protected void init() {
-        int x = width / 2;
+        int x = panelCenterX();
         int y = height / 2;
 
         int skinSelectionColor = this instanceof AbstractNPCScreen ? 0x00FF00 : 0xFFFFFFFF;
@@ -30,20 +34,8 @@ public class AbstractConfigScreen extends Screen {
 
         int chatSelectionColor = this instanceof CustomChatScreen ? 0x00FF00 : 0xFFFFFFFF;
         TextButtonWidget chatSelection = new TextButtonWidget(x + 3, y - 78, 85, 13, Text.translatable("civilians.gui.chat"), (button) -> {
-            if (!npc.dialoguesReceived) {
-                CiviliansMod.LOGGER.info("[CiviliansMod] Requesting dialogues from server for NPC " + npc.getUuid());
-                ClientPlayNetworking.send(new ClientDialogueSyncPayload(npc.getUuid()));
-            }
-            MinecraftClient client = MinecraftClient.getInstance();
-            client.execute(() -> {
-                client.setScreen(new CustomChatScreen(npc));
-
-                        // check again if customchat screen is not open
-                if (npc.dialoguesReceived && client.currentScreen instanceof CustomChatScreen screen) {
-                    CiviliansMod.LOGGER.info("[CiviliansMod] Initializing CustomChatScreen after dialogue sync for NPC " + npc.getId());
-                    screen.fullInit();
-                }
-            });
+            MinecraftClient.getInstance().setScreen(new CustomChatScreen(npc));
+            ClientPlayNetworking.send(new ClientDialogueSyncPayload(npc.getUuid()));
         },
         0xFFFFFFFF, chatSelectionColor);
 

@@ -11,7 +11,6 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -41,6 +40,7 @@ public class CiviliansMod implements ModInitializer {
 
         EntityTrackingEvents.START_TRACKING.register((entity, player) -> {
             if (entity instanceof NPCEntity npc) {
+                npc.syncSkinTo(player);
                 UUID playerId = player.getUuid();
                 if (!npc.hasSentTo(playerId)) {
                     npc.markSentTo(playerId);

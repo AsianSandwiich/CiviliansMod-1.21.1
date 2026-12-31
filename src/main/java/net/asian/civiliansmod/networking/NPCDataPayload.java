@@ -11,7 +11,6 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Uuids;
-
 import java.util.UUID;
 
 public record NPCDataPayload(UUID npcUuid, String name, boolean paused, boolean following, boolean battleBuddy, float wanderRadius) implements CustomPayload {
@@ -35,14 +34,11 @@ public record NPCDataPayload(UUID npcUuid, String name, boolean paused, boolean 
     public static void handlePacket(NPCDataPayload payload, ServerPlayNetworking.Context context) {
         ServerPlayerEntity player = context.player();
         Entity entity = player.getWorld().getEntity(payload.npcUuid);
-        if (entity instanceof NPCEntity npc) {
+        if (entity instanceof NPCEntity npc && !npc.isDowned()) {
             npc.setCustomName(Text.literal(payload.name));
             npc.setPaused(payload.paused);
-            npc.setFollowing(payload.following);
+            npc.updateFollowPlayer(payload.following, player);
             npc.setBattleBuddy(payload.battleBuddy);
-            if (payload.battleBuddy) {
-                npc.setOwner(player);
-            }
             npc.setWanderRadius(payload.wanderRadius);
         }
     }

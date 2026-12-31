@@ -1,165 +1,93 @@
 package net.asian.civiliansmod.entity.goal;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.DoorBlock;
-import net.minecraft.entity.ai.goal.Goal;
-import net.minecraft.entity.mob.PathAwareEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.asian.civiliansmod.entity.NPCEntity;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.ai.goal.Goal;
+import net.minecraft.block.Block;
+import net.minecraft.block.DoorBlock;
+import net.minecraft.block.enums.DoubleBlockHalf;
+import net.minecraft.entity.ai.pathing.Path;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-
+import java.util.HashMap;
+import java.util.Map;
 
 public class CustomDoorGoal extends Goal {
-    private final PathAwareEntity npc;           // NPC instance
-    private BlockPos targetDoorPos;              // Store the location of the door
-    private boolean isDoorOpened = false;        // Whether the door is currently open
-    private boolean isNavigating = false;
-    private int stuckTimer = 0;                  // Timer to handle NPC being stuck
-    private int interactionCooldown = 0;         // Cooldown between door interactions
+    private static final double REACH_SQUARED = 4.0;
+    private final NPCEntity npc;
+    private final Map<BlockPos, Block> openedDoors = new HashMap<>();
 
-    public CustomDoorGoal(PathAwareEntity npc) {
+    public CustomDoorGoal(NPCEntity npc) {
         this.npc = npc;
     }
 
     @Override
     public boolean canStart() {
-        // Prevent restarting if there's a cooldown
-        if (interactionCooldown > 0) {
-            interactionCooldown--;
-            return false;
-        }
-
-        // Find doors near NPC that block the way
-        targetDoorPos = findNearbyDoor();
-        return targetDoorPos != null; // Start the goal if a door was found
+        return !openedDoors.isEmpty() || findDoorOnPath(npc, npc.getNavigation().getCurrentPath(), true) != null;
     }
 
     @Override
     public boolean shouldContinue() {
-        // Continue as long as the door is detected, and NPC hasn't given up
-        return targetDoorPos != null && !hasReachedPosition(getTargetPosition());
+        return canStart();
     }
 
     @Override
-    public void start() {
-        if (targetDoorPos == null) return;
-
-        ServerWorld world = (ServerWorld) npc.getWorld();
-        BlockState doorState = world.getBlockState(targetDoorPos);
-
-        // Open the door if it's closed
-        if (isClosedDoor(doorState)) {
-            toggleDoor(world, doorState, true); // Open door
-            isDoorOpened = true;
-        }
-
-        // Navigate through the door position
-        Vec3d targetPosition = getTargetPosition();
-        npc.getNavigation().startMovingTo(targetPosition.x, targetPosition.y, targetPosition.z, 1.0);
-        isNavigating = true;
+    public boolean shouldRunEveryTick() {
+        return true;
     }
 
     @Override
     public void tick() {
-        if (npc.getNavigation().isIdle()) {
-            stuckTimer++;
-        } else {
-            stuckTimer = 0;
-        }
-
-
-        if (isDoorOpened && !isNavigating && stuckTimer >= 20) {
-            closeDoor();
-        }
-    }
-
-    @Override
-    public void stop() {
-
-        targetDoorPos = null;
-        isDoorOpened = false;
-        isNavigating = false;
-        stuckTimer = 0;
-        interactionCooldown = 100; // Cooldown after interaction
-    }
-
-    private BlockPos findNearbyDoor() {
-        // Find doors within a radius of NPC
-        BlockPos npcPos = npc.getBlockPos();
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                BlockPos pos = npcPos.add(dx, 0, dz);
-                BlockState state = npc.getWorld().getBlockState(pos);
-                if (state.getBlock() instanceof DoorBlock && state.contains(DoorBlock.FACING)) {
-                    return pos; // Return the first detected valid door with FACING property
-                }
+        BlockPos pos = findDoorOnPath(npc, npc.getNavigation().getCurrentPath(), true);
+        if (pos != null) {
+            var state = npc.getWorld().getBlockState(pos);
+            if (state.getBlock() instanceof DoorBlock door && !state.get(DoorBlock.OPEN)) {
+                door.setOpen(npc, npc.getWorld(), state, pos, true);
+                openedDoors.put(pos, door);
             }
         }
+
+        openedDoors.entrySet().removeIf(entry -> closeWhenClear(entry.getKey(), entry.getValue()));
+    }
+
+    private boolean closeWhenClear(BlockPos pos, Block originalDoor) {
+        var level = npc.getWorld();
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof DoorBlock door) || door != originalDoor
+                || !state.get(DoorBlock.OPEN) || state.get(DoorBlock.POWERED)) {
+            return true;
+        }
+
+        Box doorway = new Box(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 2, pos.getZ() + 1);
+        if (!level.getEntitiesByClass(LivingEntity.class, doorway.expand(0.15, 0, 0.15),
+                LivingEntity::isAlive).isEmpty()) {
+            return false;
+        }
+
+        // Leave the door open when another civilian is about to cross it.
+        for (NPCEntity other : level.getEntitiesByClass(NPCEntity.class, doorway.expand(1.25, 0.5, 1.25), LivingEntity::isAlive)) {
+            if (pos.equals(findDoorOnPath(other, other.getNavigation().getCurrentPath(), false))) return false;
+        }
+
+        door.setOpen(npc, level, state, pos, false);
+        return true;
+    }
+
+    private static BlockPos findDoorOnPath(NPCEntity civilian, Path path, boolean closedOnly) {
+        if (civilian.isPaused() || civilian.isDowned() || path == null || path.isFinished()) return null;
+
+        // Only operate on a door on the current route. The movement goal still owns the route.
+        int next = path.getCurrentNodeIndex();
+        for (int index = Math.max(0, next - 1); index < Math.min(next + 3, path.getLength()); index++) {
+            BlockPos node = path.getNodePos(index);
+            var state = civilian.getWorld().getBlockState(node);
+            if (!DoorBlock.canOpenByHand(state)) continue;
+
+            BlockPos lower = state.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? node.down() : node;
+            if (civilian.squaredDistanceTo(Vec3d.ofBottomCenter(lower)) > REACH_SQUARED) continue;
+            if (!closedOnly || !state.get(DoorBlock.OPEN)) return lower;
+        }
         return null;
-    }
-
-    private boolean isClosedDoor(BlockState state) {
-        // Check if the block at door position is a closed door
-        return state.getBlock() instanceof DoorBlock && !state.get(DoorBlock.OPEN);
-    }
-
-    private void toggleDoor(ServerWorld world, BlockState doorState, boolean open) {
-        // Open or close the door
-        world.setBlockState(targetDoorPos, doorState.with(DoorBlock.OPEN, open));
-        BlockPos upperPart = targetDoorPos.up();
-        BlockState upperDoor = world.getBlockState(upperPart);
-
-        if (upperDoor.getBlock() instanceof DoorBlock) {
-            world.setBlockState(upperPart, upperDoor.with(DoorBlock.OPEN, open));
-        }
-    }
-
-    private Vec3d getTargetPosition() {
-        // Ensure the targetDoorPos and corresponding BlockState are valid
-        if (targetDoorPos == null) {
-            return npc.getPos(); // Fallback to current NPC position
-        }
-
-        BlockState doorState = npc.getWorld().getBlockState(targetDoorPos);
-
-        // Check if the block state is a DoorBlock and supports the 'FACING' property
-        if (!(doorState.getBlock() instanceof DoorBlock) || !doorState.contains(DoorBlock.FACING)) {
-            return npc.getPos(); // Fallback to NPC's current position
-        }
-
-        Direction facing = doorState.get(DoorBlock.FACING);
-
-        if (isNavigating) {
-            // Navigate to the other side of the door
-            return new Vec3d(
-                    targetDoorPos.getX() + 0.5 + facing.getOffsetX() * 2,
-                    targetDoorPos.getY(),
-                    targetDoorPos.getZ() + 0.5 + facing.getOffsetZ() * 2
-            );
-        } else {
-            // Move towards just inside the door
-            return new Vec3d(
-                    targetDoorPos.getX() + 0.5,
-                    targetDoorPos.getY(),
-                    targetDoorPos.getZ() + 0.5
-            );
-        }
-    }
-
-    private boolean hasReachedPosition(Vec3d targetPosition) {
-        // Check if the NPC has reached the target position near the door
-        return npc.getPos().isInRange(targetPosition, 1.0);
-    }
-
-    private void closeDoor() {
-        // Close the door after NPC has passed through
-        ServerWorld world = (ServerWorld) npc.getWorld();
-        BlockState doorState = world.getBlockState(targetDoorPos);
-        if (doorState.getBlock() instanceof DoorBlock && doorState.get(DoorBlock.OPEN)) {
-            toggleDoor(world, doorState, false);
-            isDoorOpened = false;
-            isNavigating = false;
-        }
     }
 }

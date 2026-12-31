@@ -7,7 +7,6 @@ import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
@@ -33,7 +32,7 @@ public class ConfirmScreen extends Screen {
         int y = height / 2;
         super.init();
         TextButtonWidget confirm = new TextButtonWidget(x + 6, y + 30, 60, 15, Text.translatable("civilians.gui.confirm"), confirmAction, 0xFFFFFFFF, 0xFF00FF00);
-        TextButtonWidget cancel = new TextButtonWidget(x - 66, y + 30, 60, 15, Text.translatable("civilians.gui.cancel"), confirmAction, 0xFFFFFFFF, 0xFFFF0000);
+        TextButtonWidget cancel = new TextButtonWidget(x - 66, y + 30, 60, 15, Text.translatable("civilians.gui.cancel"), cancelAction, 0xFFFFFFFF, 0xFFFF0000);
 
         addDrawableChild(confirm);
         addDrawableChild(cancel);
@@ -46,6 +45,12 @@ public class ConfirmScreen extends Screen {
         int y = height / 2;
         text.drawCenterWithShadow(context, x, y - 6, 9, color);
     }
+
+    @Override
+    public boolean shouldPause() { return false; }
+
+    @Override
+    public void close() { client.setScreen(parent); }
 
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {

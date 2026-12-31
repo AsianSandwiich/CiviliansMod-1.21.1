@@ -13,7 +13,6 @@ import net.minecraft.storage.ReadView;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.util.math.random.Random;
 import org.jetbrains.annotations.NotNull;
-
 import java.io.IOException;
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -38,7 +37,7 @@ public class ChatManager {
         Map<NpcChat.ChatReason, List<String>> langDialogues = dialogues.get(language);
         if (langDialogues == null || langDialogues.isEmpty()) {
             CiviliansMod.LOGGER.warn("[CiviliansMod] No dialogues for language {}, falling back to en_us (NPC ID: {})", language, npc.getId());
-            langDialogues = DefaultChat.getDefaultChat().get("en_us");
+            langDialogues = dialogues.get("en_us");
         }
 
         if (langDialogues == null && !dialogues.isEmpty()) {
@@ -62,25 +61,15 @@ public class ChatManager {
     }
 
     public Map<NpcChat.ChatReason, List<String>> getDialoguesForLanguage(String language) {
-        Map<NpcChat.ChatReason, List<String>> languageMap = dialogues.get(language);
+        Map<NpcChat.ChatReason, List<String>> existing = dialogues.get(language);
+        if (existing != null) return existing;
 
-        if (languageMap == null || languageMap.isEmpty()) {
-            CiviliansMod.LOGGER.warn("[CiviliansMod] No dialogues for language {}, falling back to en_us (NPC ID: {})", language, npc.getId());
-            languageMap = DefaultChat.getDefaultChat().get("en_us");
-        }
-        if (languageMap == null && !dialogues.isEmpty()) {
-            languageMap = dialogues.values().iterator().next();
-            CiviliansMod.LOGGER.warn("[CiviliansMod] No en_us dialogues, using first available language for NPC {}", npc.getId());
-        }
-        if (languageMap == null) {
-            CiviliansMod.LOGGER.warn("[CiviliansMod] No dialogues available at all, creating default placeholder map for NPC {}", npc.getId());
-            languageMap = new EnumMap<>(NpcChat.ChatReason.class);
-        }
-
-        for (NpcChat.ChatReason reason : NpcChat.ChatReason.values()) {
-            languageMap.computeIfAbsent(reason, r -> new ArrayList<>(Collections.singletonList("...")));
-        }
-        return languageMap;
+        Map<NpcChat.ChatReason, List<String>> fallback = dialogues.get("en_us");
+        if (fallback == null) fallback = DefaultChat.getDefaultChat().get("en_us");
+        Map<NpcChat.ChatReason, List<String>> localized = new EnumMap<>(NpcChat.ChatReason.class);
+        fallback.forEach((reason, lines) -> localized.put(reason, new ArrayList<>(lines)));
+        dialogues.put(language, localized);
+        return localized;
     }
 
     public Map<NpcChat.ChatReason, List<String>> getTranslatedDialogues(String language) {
@@ -118,6 +107,9 @@ public class ChatManager {
     }
 
     public void setFromReadView(ReadView readView) {
+        customDialogues.clear();
+        readView.read("CustomDialogues", Dialogue.LanguageDialogue.CODEC).ifPresent(saved ->
+                saved.languageDialogue().forEach((reason, lines) -> customDialogues.put(reason, new ArrayList<>(lines.sayings()))));
         Optional<Dialogue.Dialogues> dialoguesOptional = readView.read("dialogues", Dialogue.Dialogues.CODEC);
         if (dialoguesOptional.isEmpty()) {
             if (dialogues.isEmpty()) dialogues.putAll(DefaultChat.getDefaultChat());
