@@ -1,17 +1,17 @@
 package net.asian.civiliansmod.networking.payload.npc.skin;
 
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.asian.civiliansmod.entity.SkinManager;
 import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.Uuids;
-
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.util.Identifier;
+import net.minecraft.server.world.ServerWorld;
 import java.util.UUID;
 
 public record ChangeBaseSkinPayload(UUID npcUuid, int baseVariant) implements CustomPayload {
@@ -31,11 +31,8 @@ public record ChangeBaseSkinPayload(UUID npcUuid, int baseVariant) implements Cu
     public void handlePacket(ServerPlayNetworking.Context context) {
         if (!(context.player().getWorld() instanceof ServerWorld world)) return;
         if (!(world.getEntity(this.npcUuid) instanceof NPCEntity entity)) return;
-        entity.getSkinManager().setBaseVariant(this.baseVariant);
-        for (ServerPlayerEntity player : world.getPlayers()) {
-            if (player.getUuid().equals(context.player().getUuid())) continue;
-
-            ServerPlayNetworking.send(player, new SyncSkinPayload(entity.getId(),baseVariant));
-        }
+        if (baseVariant < 0 || baseVariant >= SkinManager.BASE_VARIANT_COUNT) return;
+        entity.getSkinManager().setBaseVariant(baseVariant);
+        PlayerLookup.tracking(entity).forEach(entity::syncSkinTo);
     }
 }

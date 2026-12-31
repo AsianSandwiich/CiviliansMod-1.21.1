@@ -19,6 +19,7 @@ public class NetworkPayloads {
         registerC2S(AddDialoguePayload.ID, AddDialoguePayload.CODEC);
         registerC2S(EditDialoguePayload.ID, EditDialoguePayload.CODEC);
         registerC2S(RemoveDialoguePayload.ID, RemoveDialoguePayload.CODEC);
+        registerC2S(DeleteSelectedDialoguesPayload.ID, DeleteSelectedDialoguesPayload.CODEC);
         registerC2S(ChangeSkinPayload.ID, ChangeSkinPayload.CODEC);
         registerC2S(PlayerLanguagePayload.ID, PlayerLanguagePayload.CODEC);
         registerC2S(ClientDialogueSyncPayload.ID, ClientDialogueSyncPayload.CODEC);

@@ -11,9 +11,7 @@ import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Uuids;
-
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.UUID;
 
 public record AddDialoguePayload(UUID npcUuid, String chatReason, String language, String dialogue, boolean customMode) implements CustomPayload {
@@ -56,8 +54,7 @@ public record AddDialoguePayload(UUID npcUuid, String chatReason, String languag
 
         } else {
             // Add to normal dialogues for the given language
-            chatManager.getDialogues()
-                    .computeIfAbsent(language, l -> new HashMap<>())
+            chatManager.getTranslatedDialogues(language)
                     .computeIfAbsent(reason, r -> new ArrayList<>())
                     .add(dialogue);
             CiviliansMod.LOGGER.info("[CiviliansMod] Added dialogue '{}' for NPC {} [{} | lang={}]", dialogue, npcUuid, reason, language);

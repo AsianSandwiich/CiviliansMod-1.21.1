@@ -5,22 +5,24 @@ import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.util.NPCUtil;
 import net.asian.civiliansmod.util.SkinIdentifier;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.util.Uuids;
-
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.util.Identifier;
+import net.minecraft.server.world.ServerWorld;
+import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.UUID;
 
 public record ChangeSkinPayload(UUID npcUuid, boolean slim, byte[] skin) implements CustomPayload {
     public static final CustomPayload.Id<ChangeSkinPayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "npc_skin_edit"));
+
+    private static final int MAX_SKIN_BYTES = 256 * 1024;
 
     public static final PacketCodec<RegistryByteBuf, ChangeSkinPayload> CODEC = PacketCodec.tuple(
             Uuids.PACKET_CODEC, ChangeSkinPayload::npcUuid,
@@ -43,15 +45,25 @@ public record ChangeSkinPayload(UUID npcUuid, boolean slim, byte[] skin) impleme
     }
 
     public void handlePacket(ServerPlayNetworking.Context context) {
-        if (skin == null || skin.length == 0) return;
         if (!(context.player().getWorld() instanceof ServerWorld world)) return;
         if (!(world.getEntity(this.npcUuid) instanceof NPCEntity entity)) return;
-        //if (skin.length != 16384) return;
-        entity.getSkinManager().setSkinByteArray(skin);
-        for (ServerPlayerEntity player : world.getPlayers()) {
-            if (player.getUuid().equals(context.player().getUuid())) continue;
+        if (!isValidSkin(skin)) return;
 
-            ServerPlayNetworking.send(player, new ClientNpcSkinPayload(entity.getId(), slim, skin));
+        entity.getSkinManager().setSkinByteArray(skin);
+        entity.getSkinManager().setSlim(slim);
+        PlayerLookup.tracking(entity).forEach(entity::syncSkinTo);
+    }
+
+    private static boolean isValidSkin(byte[] skin) {
+        if (skin.length == 0 || skin.length > MAX_SKIN_BYTES) return false;
+        var reader = ImageIO.getImageReadersByFormatName("PNG").next();
+        try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(skin))) {
+            reader.setInput(input, true, true);
+            return reader.getWidth(0) == 64 && reader.getHeight(0) == 64 && reader.read(0) != null;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        } finally {
+            reader.dispose();
         }
     }
 }

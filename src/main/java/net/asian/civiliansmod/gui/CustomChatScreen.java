@@ -1,27 +1,30 @@
 package net.asian.civiliansmod.gui;
 
-import net.asian.civiliansmod.CiviliansMod;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import net.minecraft.client.font.MultilineText;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.asian.civiliansmod.networking.payload.npc.dialogue.DeleteSelectedDialoguesPayload.Selection;
+import net.asian.civiliansmod.networking.payload.npc.dialogue.DeleteSelectedDialoguesPayload;
 import net.asian.civiliansmod.entity.NPCEntity;
-import net.asian.civiliansmod.gui.widgets.ChatReasonEntryScrollContainer;
 import net.asian.civiliansmod.gui.widgets.GlobalChatScrollWidget;
 import net.asian.civiliansmod.gui.widgets.TextButtonWidget;
-import net.asian.civiliansmod.util.DebugUtil;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-
 import java.util.ArrayList;
 import java.util.List;
 
 public class CustomChatScreen extends AbstractConfigScreen {
-    GlobalChatScrollWidget chatScrollWidget;
-    private boolean screenInitialized = false; // screen is initialized? true if yes
+    private final GlobalChatScrollWidget chatScrollWidget;
+    private final Set<Selection> selected = new LinkedHashSet<>();
+    private TextButtonWidget deleteButton;
 
     public CustomChatScreen(NPCEntity npc) {
-        super(npc, Text.of("civilians.gui.chat_title"));
-        chatScrollWidget = new GlobalChatScrollWidget(npc, MinecraftClient.getInstance(), 236, 134, 0, 0, 10, this, false);
+        super(npc, Text.translatable("civilians.gui.chat_title"));
+        chatScrollWidget = new GlobalChatScrollWidget(npc, MinecraftClient.getInstance(), 236, 134, 0, 0, 10, this);
     }
 
     @Override
@@ -35,42 +38,60 @@ public class CustomChatScreen extends AbstractConfigScreen {
         chatScrollWidget.refreshChildren();
         this.addDrawableChild(chatScrollWidget);
 
-        screenInitialized = true; //now it should be initialized
+        deleteButton = new TextButtonWidget(x - 64, y + 87, 128, 15,
+                Text.empty(), button -> confirmDeletion());
+        addDrawableChild(deleteButton);
+        updateDeleteButton();
+    }
 
-        //Add toggleButton
-        int buttonWidth = 80;
-        int buttonHeight = 15;
-        int buttonX = x - (buttonWidth / 2);
-        int buttonY = y + 85;
-        TextButtonWidget toggleButton = new TextButtonWidget(buttonX, buttonY, buttonWidth, buttonHeight,  Text.literal(chatScrollWidget.isCustomMode() ? "Default" : "Custom"), button -> {
-            boolean nextMode = !chatScrollWidget.isCustomMode();
-            this.remove(chatScrollWidget);
+    public boolean isSelected(Selection selection) {
+        return selected.contains(selection);
+    }
 
-            chatScrollWidget = new GlobalChatScrollWidget(npc, MinecraftClient.getInstance(), 236, 134, 0, 0, 10, this, nextMode);
+    public void toggleSelection(Selection selection) {
+        if (!selected.remove(selection) && selected.size() < DeleteSelectedDialoguesPayload.MAX_SELECTIONS) {
+            selected.add(selection);
+        }
+        updateDeleteButton();
+    }
 
-            int newX = width / 2 - 114;
-            int newY = height / 2 - 60;
-            chatScrollWidget.setX(newX);
-            chatScrollWidget.setY(newY);
-            chatScrollWidget.refreshChildren();
-            chatScrollWidget.refreshScroll();
+    private void updateDeleteButton() {
+        if (deleteButton == null) return;
+        boolean hasSelection = !selected.isEmpty();
+        deleteButton.visible = hasSelection;
+        deleteButton.active = hasSelection && ClientPlayNetworking.canSend(DeleteSelectedDialoguesPayload.ID);
+        deleteButton.setMessage(selected.isEmpty()
+                ? Text.translatable("civilians.gui.delete_selected")
+                : Text.translatable("civilians.gui.delete_selected_count", selected.size()));
+    }
 
-            this.addDrawableChild(chatScrollWidget);
-            button.setMessage(Text.literal(nextMode ? "Default" : "Custom"));
+    private void confirmDeletion() {
+        List<Selection> batch = List.copyOf(selected);
+        MinecraftClient client = MinecraftClient.getInstance();
+        String language = client.getLanguageManager().getLanguage();
+        client.setScreen(new ConfirmScreen(this, button -> {
+            if (ClientPlayNetworking.canSend(DeleteSelectedDialoguesPayload.ID)) {
+                ClientPlayNetworking.send(new DeleteSelectedDialoguesPayload(npc.getUuid(), language, batch));
+            }
+            selected.clear();
+            client.setScreen(this);
+        }, button -> client.setScreen(this), MultilineText.create(textRenderer,
+                Text.translatable("civilians.gui.confirm_delete_selected", batch.size())), 0xFFFFFFFF));
+    }
 
-            screenInitialized = true;
-        });
-        addDrawableChild(toggleButton);
+    public boolean isForNpc(int entityId) {
+        return npc.getId() == entityId;
     }
 
     public void fullInit() {
+        selected.clear();
+        updateDeleteButton();
         List<Boolean> openList = new ArrayList<>();
         double offsetY = chatScrollWidget.getScrollY();
         chatScrollWidget.children().forEach(chatReasonEntryScrollContainer -> {
             openList.add(chatReasonEntryScrollContainer.getOpen());
         });
 
-        chatScrollWidget.children().forEach(container -> openList.add(container.getOpen()));
         chatScrollWidget.refreshChildren();
         chatScrollWidget.setScrollY(Math.min(offsetY, chatScrollWidget.getMaxScrollY()));
         chatScrollWidget.refreshScroll();
@@ -81,40 +102,11 @@ public class CustomChatScreen extends AbstractConfigScreen {
     }
 
     @Override
-    public boolean mouseScrolled(double d, double e, double f, double g) {
-        chatScrollWidget.mouseScrolled(d, e, f, g);
-        return super.mouseScrolled(d, e, f, g);
-    }
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        if (chatScrollWidget != null && screenInitialized) {
-            chatScrollWidget.renderWidget(context, mouseX, mouseY, delta);
-        }
-    }
-
-    @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         super.renderBackground(context, mouseX, mouseY, delta);
         int x = width / 2;
         int y = height / 2;
         Identifier guiTexture = Identifier.of("civiliansmod", "textures/gui/chat_gui.png");
         context.drawTexture(RenderLayer::getGuiTextured, guiTexture, x - 128, y - 83, 0, 0, 256, 166, 256, 166);
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (chatScrollWidget != null && chatScrollWidget.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    //after close reset the screen is initialized
-    @Override
-    public void close() {
-        screenInitialized = false;
-        super.close();
     }
 }

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "civiliansmod",
   "name": "Civilians Mod",
-  "version": "1.4",
+  "version": "${version}",
   "description": "A client and server side Minecraft mod introducing civilians.",
   "icon": "assets/civiliansmod/icon.png",
   "authors": [

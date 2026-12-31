@@ -8,7 +8,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -47,10 +46,7 @@ public class EditDialogueScreen extends AbstractDialogueEditionScreen {
             } else {
                 // language dialogue
                 Map<NpcChat.ChatReason, List<String>> langMap = npc.getChatManager().getTranslatedDialogues(language);
-                for (NpcChat.ChatReason r : NpcChat.ChatReason.values()) {
-                    langMap.computeIfAbsent(r, o -> new ArrayList<>(Collections.singletonList("...")));
-                }
-                List<String> list = langMap.get(reason);
+                List<String> list = langMap.computeIfAbsent(reason, key -> new ArrayList<>());
                 while (list.size() <= index) {
                     list.add("...");
                 }
