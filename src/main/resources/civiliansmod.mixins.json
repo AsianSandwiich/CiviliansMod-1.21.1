@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.asian.civiliansmod.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "LanguageOptionScreenMixin",
+    "NPCRenderStateCompatMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

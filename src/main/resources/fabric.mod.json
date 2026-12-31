@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "civiliansmod",
+  "name": "Civilians Mod",
+  "version": "${version}",
+  "description": "A client and server side Minecraft mod introducing civilians.",
+  "icon": "assets/civiliansmod/icon.png",
+  "authors": [
+    "AsianSandwiich"
+  ],
+  "contributors": [
+    "RodoFire"
+  ],
+  "contact": {
+    "homepage": "https://modrinth.com/mod/civilians",
+    "sources": "https://github.com/AsianSandwiich/CiviliansMod-1.21.1"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "net.asian.civiliansmod.CiviliansMod"
+    ],
+    "client": [
+      "net.asian.civiliansmod.CiviliansModClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": ">=${fabric_version}"
+  },
+  "mixins": [
+    "civiliansmod.mixins.json"
+  ],
+  "custom": {
+    "modmenu": {
+      "description": "A client and server side Minecraft mod introducing civilians.",
+      "badges": [
+        "client and server"
+      ],
+      "links": {
+        "modmenu.modrinth": "https://modrinth.com/mod/civilians"
+      },
+      "update_checker": true
+    }
+  }
+}

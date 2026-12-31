@@ -1,0 +1,46 @@
+package net.asian.civiliansmod.gui;
+
+import net.asian.civiliansmod.entity.NPCEntity;
+import net.asian.civiliansmod.gui.widgets.TextButtonWidget;
+import net.asian.civiliansmod.networking.payload.npc.dialogue.ClientDialogueSyncPayload;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+public class AbstractConfigScreen extends Screen {
+    NPCEntity npc;
+
+    protected AbstractConfigScreen(NPCEntity npc, Component title) {
+        super(title);
+        this.npc = npc;
+    }
+
+
+    protected int panelCenterX() {
+        return width / 2;
+    }
+
+    @Override
+    protected void init() {
+        int x = panelCenterX();
+        int y = height / 2;
+
+        int skinSelectionColor = this instanceof AbstractNPCScreen ? 0x00FF00 : 0xFFFFFFFF;
+        TextButtonWidget skinSelection = new TextButtonWidget(x - 88, y - 78, 85, 13, Component.translatable("civilians.gui.skin"), (button) -> {
+            Minecraft.getInstance().gui.setScreen(new DefaultNPCScreen(npc));
+        }, 0xFFFFFFFF, skinSelectionColor);
+
+        int chatSelectionColor = this instanceof CustomChatScreen ? 0x00FF00 : 0xFFFFFFFF;
+        TextButtonWidget chatSelection = new TextButtonWidget(x + 3, y - 78, 85, 13, Component.translatable("civilians.gui.chat"), (button) -> {
+            Minecraft.getInstance().gui.setScreen(new CustomChatScreen(npc));
+            ClientPlayNetworking.send(new ClientDialogueSyncPayload(npc.getUUID()));
+        },
+        0xFFFFFFFF, chatSelectionColor);
+
+        this.addRenderableWidget(skinSelection);
+        this.addRenderableWidget(chatSelection);
+
+        super.init();
+    }
+}
