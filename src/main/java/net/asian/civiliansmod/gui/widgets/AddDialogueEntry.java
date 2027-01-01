@@ -7,6 +7,7 @@ import net.asian.civiliansmod.gui.AddDialogueScreen;
 import net.asian.civiliansmod.gui.CustomChatScreen;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Identifier;
 
@@ -27,7 +28,10 @@ public class AddDialogueEntry extends AbstractDialogueEntry {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubleClick) {
+        double mouseX = click.x();
+        double mouseY = click.y();
+        int button = click.button();
         if (button == 0 && this.isMouseOver(mouseX, mouseY)) {
             this.onPress.onPress(this);
             return true;

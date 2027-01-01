@@ -61,7 +61,7 @@ public class NPCFollowPlayerGoal extends Goal {
 
     @Override
     public void start() {
-        lastPlayerPosition = target.getPos();
+        lastPlayerPosition = target.getEntityPos();
         playerVelocity = Vec3d.ZERO;
         pathDestination = null;
         groundY = target.getY();
@@ -73,7 +73,7 @@ public class NPCFollowPlayerGoal extends Goal {
 
     @Override
     public void tick() {
-        Vec3d position = target.getPos();
+        Vec3d position = target.getEntityPos();
         Vec3d movement = position.subtract(lastPlayerPosition).getHorizontal();
         lastPlayerPosition = position;
         // Filter tick-to-tick changes in sprint speed. Ignore jumps when choosing a path height.
@@ -88,7 +88,7 @@ public class NPCFollowPlayerGoal extends Goal {
         }
 
         double playerSpeed = playerVelocity.length();
-        Vec3d offset = position.subtract(npc.getPos()).getHorizontal();
+        Vec3d offset = position.subtract(npc.getEntityPos()).getHorizontal();
         double distance = offset.length();
         Vec3d destination;
         double desiredSpeed;
@@ -153,18 +153,18 @@ public class NPCFollowPlayerGoal extends Goal {
     }
 
     private Vec3d directionAwayFromPlayer() {
-        Vec3d away = npc.getPos().subtract(target.getPos()).getHorizontal().normalize();
+        Vec3d away = npc.getEntityPos().subtract(target.getEntityPos()).getHorizontal().normalize();
         return away.lengthSquared() > 0 ? away : target.getRotationVec(1.0F).getHorizontal().normalize().multiply(-1);
     }
 
     private boolean catchUpSafely() {
-        if (!(npc.getWorld() instanceof ServerWorld level)) return false;
+        if (!(npc.getEntityWorld() instanceof ServerWorld level)) return false;
         Vec3d away = playerVelocity.lengthSquared() > 0.01
                 ? playerVelocity.normalize().multiply(-1)
                 : directionAwayFromPlayer();
         for (int angle = 0; angle < 8; angle++) {
             Vec3d offset = away.rotateY(angle * ((float) Math.PI / 4)).multiply(FOLLOW_DISTANCE);
-            BlockPos near = BlockPos.ofFloored(target.getPos().add(offset));
+            BlockPos near = BlockPos.ofFloored(target.getEntityPos().add(offset));
             for (int dy = -2; dy <= 1; dy++) {
                 BlockPos spot = near.add(0, dy, 0);
                 if (!level.isChunkLoaded(ChunkSectionPos.getSectionCoord(spot.getX()), ChunkSectionPos.getSectionCoord(spot.getZ()))
@@ -172,7 +172,7 @@ public class NPCFollowPlayerGoal extends Goal {
                         || LandPathNodeMaker.getLandNodeType(npc, spot) != PathNodeType.WALKABLE) continue;
 
                 Vec3d destination = Vec3d.ofBottomCenter(spot);
-                var bounds = npc.getBoundingBox().offset(destination.subtract(npc.getPos()));
+                var bounds = npc.getBoundingBox().offset(destination.subtract(npc.getEntityPos()));
                 if (level.isSpaceEmpty(npc, bounds) && !level.containsFluid(bounds)
                         && level.getOtherEntities(npc, bounds, entity -> entity.isAlive()).isEmpty()) {
                     npc.requestTeleport(destination.x, destination.y, destination.z);

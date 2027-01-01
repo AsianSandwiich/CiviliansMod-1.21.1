@@ -41,9 +41,9 @@ public class CustomDoorGoal extends Goal {
     public void tick() {
         BlockPos pos = findDoorOnPath(npc, npc.getNavigation().getCurrentPath(), true);
         if (pos != null) {
-            var state = npc.getWorld().getBlockState(pos);
+            var state = npc.getEntityWorld().getBlockState(pos);
             if (state.getBlock() instanceof DoorBlock door && !state.get(DoorBlock.OPEN)) {
-                door.setOpen(npc, npc.getWorld(), state, pos, true);
+                door.setOpen(npc, npc.getEntityWorld(), state, pos, true);
                 openedDoors.put(pos, door);
             }
         }
@@ -52,7 +52,7 @@ public class CustomDoorGoal extends Goal {
     }
 
     private boolean closeWhenClear(BlockPos pos, Block originalDoor) {
-        var level = npc.getWorld();
+        var level = npc.getEntityWorld();
         var state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof DoorBlock door) || door != originalDoor
                 || !state.get(DoorBlock.OPEN) || state.get(DoorBlock.POWERED)) {
@@ -81,7 +81,7 @@ public class CustomDoorGoal extends Goal {
         int next = path.getCurrentNodeIndex();
         for (int index = Math.max(0, next - 1); index < Math.min(next + 3, path.getLength()); index++) {
             BlockPos node = path.getNodePos(index);
-            var state = civilian.getWorld().getBlockState(node);
+            var state = civilian.getEntityWorld().getBlockState(node);
             if (!DoorBlock.canOpenByHand(state)) continue;
 
             BlockPos lower = state.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? node.down() : node;

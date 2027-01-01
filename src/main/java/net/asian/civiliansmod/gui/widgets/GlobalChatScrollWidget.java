@@ -4,6 +4,7 @@ import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.gui.CustomChatScreen;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.util.math.MathHelper;
@@ -80,7 +81,6 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
 
     protected void renderList(DrawContext context, int mouseX, int mouseY, float delta) {
         int rowLeft = this.getRowLeft();
-        int rowWidth = this.getRowWidth();
         int entryCount = this.getEntryCount();
 
         int y = this.getY() - (int) this.getScrollY();
@@ -89,7 +89,9 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
             int entryHeight = entry.getHeight();
 
             if (y + entryHeight >= this.getY() && y <= this.getBottom()) {
-                this.renderEntry(context, mouseX, mouseY, delta, i, rowLeft, y, rowWidth, entryHeight);
+                entry.setX(rowLeft);
+                entry.setY(y);
+                this.renderEntry(context, mouseX, mouseY, delta, entry);
             }
 
             y += entryHeight;
@@ -117,13 +119,15 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubleClick) {
+        double mouseX = click.x();
+        double mouseY = click.y();
         if (!this.isMouseOver(mouseX, mouseY)) return false;
 
         int y = getY() - (int) getScrollY();
         for (ChatReasonEntryScrollContainer container : children()) {
             if (mouseY >= y && mouseY < y + container.getHeight()) {
-                boolean handled = container.mouseClicked(mouseX, mouseY, button);
+                boolean handled = container.mouseClicked(click, doubleClick);
                 setScrollY(getScrollY());
                 return handled;
             }

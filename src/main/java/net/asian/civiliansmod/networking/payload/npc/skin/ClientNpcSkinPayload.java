@@ -36,7 +36,7 @@ public record ClientNpcSkinPayload(int npcId, boolean slim, byte[] skin) impleme
 
     @Environment(EnvType.CLIENT)
     public void handlePacket(ClientPlayNetworking.Context context) {
-        ClientWorld clientWorld = context.player().clientWorld;
+        ClientWorld clientWorld = context.client().world;
         Entity entityById = clientWorld.getEntityById(this.npcId);
 
         try {

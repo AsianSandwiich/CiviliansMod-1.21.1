@@ -47,7 +47,7 @@ public record DeleteSelectedDialoguesPayload(UUID npcUuid, String language, List
     }
 
     public void handlePacket(ServerPlayNetworking.Context context) {
-        if (!(context.player().getWorld().getEntity(npcUuid) instanceof NPCEntity npc) || selections.isEmpty()) return;
+        if (!(context.player().getEntityWorld().getEntity(npcUuid) instanceof NPCEntity npc) || selections.isEmpty()) return;
 
         var chat = npc.getChatManager();
         var translated = chat.getTranslatedDialogues(language);

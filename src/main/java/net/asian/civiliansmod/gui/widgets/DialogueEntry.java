@@ -6,6 +6,7 @@ import net.asian.civiliansmod.gui.CustomChatScreen;
 import net.asian.civiliansmod.gui.EditDialogueScreen;
 import net.asian.civiliansmod.networking.payload.npc.dialogue.DeleteSelectedDialoguesPayload.Selection;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 
 public class DialogueEntry extends AbstractDialogueEntry {
@@ -39,7 +40,7 @@ public class DialogueEntry extends AbstractDialogueEntry {
         int boxY = getY() + 2;
         boolean selected = screen.isSelected(selection);
         context.fill(boxX, boxY, boxX + 8, boxY + 8, selected ? 0xFF508B50 : 0xFF333333);
-        context.drawBorder(boxX, boxY, 8, 8, isMouseOver(mouseX, mouseY) ? 0xFFFFFFFF : 0xFFAAAAAA);
+        context.drawStrokedRectangle(boxX, boxY, 8, 8, isMouseOver(mouseX, mouseY) ? 0xFFFFFFFF : 0xFFAAAAAA);
         if (selected) {
             context.fill(boxX + 2, boxY + 4, boxX + 3, boxY + 5, 0xFFFFFFFF);
             context.fill(boxX + 3, boxY + 5, boxX + 4, boxY + 6, 0xFFFFFFFF);
@@ -49,12 +50,15 @@ public class DialogueEntry extends AbstractDialogueEntry {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubleClick) {
+        double mouseX = click.x();
+        double mouseY = click.y();
+        int button = click.button();
         if (button != 0 || !isMouseOver(mouseX, mouseY)) return false;
         if (mouseX >= checkboxX() - 2) {
             screen.toggleSelection(selection);
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubleClick);
     }
 }

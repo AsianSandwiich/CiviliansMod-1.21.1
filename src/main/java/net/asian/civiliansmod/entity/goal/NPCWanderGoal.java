@@ -49,7 +49,7 @@ public class NPCWanderGoal extends Goal {
         }
         if (npc.getRandom().nextInt(toGoalTicks(120)) != 0) return false;
 
-        List<NPCEntity> neighbors = npc.getWorld().getEntitiesByClass(NPCEntity.class,
+        List<NPCEntity> neighbors = npc.getEntityWorld().getEntitiesByClass(NPCEntity.class,
                 npc.getBoundingBox().expand(8.0, 1.0, 8.0), other -> other != npc && other.isAlive());
         Set<BlockPos> busySteps = new HashSet<>();
         Set<BlockPos> busyDestinations = new HashSet<>();
@@ -68,13 +68,13 @@ public class NPCWanderGoal extends Goal {
         var navigation = npc.getNavigation();
         for (int attempt = 0; attempt < 8; attempt++) {
             boolean nearby = !neighbors.isEmpty() && attempt % 2 == 0;
-            Vec3d origin = nearby ? npc.getPos() : center;
+            Vec3d origin = nearby ? npc.getEntityPos() : center;
             double searchRadius = nearby ? Math.min(5.0, radius) : radius;
             double angle = npc.getRandom().nextDouble() * 2.0 * Math.PI;
             double distance = Math.sqrt(npc.getRandom().nextDouble()) * searchRadius;
             BlockPos target = BlockPos.ofFloored(origin.x + Math.cos(angle) * distance,
                     npc.getY(), origin.z + Math.sin(angle) * distance);
-            if (target.equals(npc.getBlockPos()) || npc.getWorld().getBlockState(target).getBlock() instanceof DoorBlock
+            if (target.equals(npc.getBlockPos()) || npc.getEntityWorld().getBlockState(target).getBlock() instanceof DoorBlock
                     || horizontalDistanceSquared(target.getX() + 0.5, target.getZ() + 0.5, center) > radiusSquared) {
                 continue;
             }

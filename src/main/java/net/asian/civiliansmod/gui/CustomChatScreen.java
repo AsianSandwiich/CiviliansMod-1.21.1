@@ -2,7 +2,6 @@ package net.asian.civiliansmod.gui;
 
 import java.util.Set;
 import java.util.LinkedHashSet;
-import net.minecraft.client.font.MultilineText;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.asian.civiliansmod.networking.payload.npc.dialogue.DeleteSelectedDialoguesPayload.Selection;
 import net.asian.civiliansmod.networking.payload.npc.dialogue.DeleteSelectedDialoguesPayload;
@@ -75,8 +74,7 @@ public class CustomChatScreen extends AbstractConfigScreen {
             }
             selected.clear();
             client.setScreen(this);
-        }, button -> client.setScreen(this), MultilineText.create(textRenderer,
-                Text.translatable("civilians.gui.confirm_delete_selected", batch.size())), 0xFFFFFFFF));
+        }, button -> client.setScreen(this), Text.translatable("civilians.gui.confirm_delete_selected", batch.size()), 0xFFFFFFFF));
     }
 
     public boolean isForNpc(int entityId) {

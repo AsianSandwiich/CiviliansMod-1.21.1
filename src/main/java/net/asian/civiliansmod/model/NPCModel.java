@@ -3,7 +3,7 @@ package net.asian.civiliansmod.model;
 import net.asian.civiliansmod.renderer.NPCRenderState;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.model.*;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.random.Random;
@@ -27,7 +27,7 @@ public class NPCModel extends BipedEntityModel<NPCRenderState> {
     private final boolean thinArms;
 
     public NPCModel(ModelPart modelPart, boolean thinArms) {
-        super(modelPart, RenderLayer::getEntityTranslucent);
+        super(modelPart, RenderLayers::entityTranslucent);
         this.thinArms = thinArms;
 
         this.leftSleeve = this.leftArm.getChild("left_sleeve");

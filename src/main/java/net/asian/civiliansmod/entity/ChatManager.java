@@ -150,13 +150,13 @@ public class ChatManager {
     }
 
     public void markDialoguesDirty(UUID avoid) {
-        if (!(npc.getWorld() instanceof ServerWorld serverWorld)) return;
+        if (!(npc.getEntityWorld() instanceof ServerWorld serverWorld)) return;
 
         for (ServerPlayerEntity player : serverWorld.getPlayers(p -> avoid == null || !p.getUuid().equals(avoid))) {
             try {
                 ServerPlayNetworking.send(player, new DialogueSyncPayload(npc.getId(), dialogues, customDialogues));
             } catch (IOException e) {
-                CiviliansMod.LOGGER.error("[CiviliansMod] Failed to sync dialogues to player {}", player.getGameProfile().getName(), e);
+                CiviliansMod.LOGGER.error("[CiviliansMod] Failed to sync dialogues to player {}", player.getGameProfile().name(), e);
             }
         }
     }

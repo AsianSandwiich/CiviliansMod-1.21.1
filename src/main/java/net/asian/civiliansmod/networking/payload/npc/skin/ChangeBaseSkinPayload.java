@@ -29,7 +29,7 @@ public record ChangeBaseSkinPayload(UUID npcUuid, int baseVariant) implements Cu
     }
 
     public void handlePacket(ServerPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof ServerWorld world)) return;
+        ServerWorld world = context.player().getEntityWorld();
         if (!(world.getEntity(this.npcUuid) instanceof NPCEntity entity)) return;
         if (baseVariant < 0 || baseVariant >= SkinManager.BASE_VARIANT_COUNT) return;
         entity.getSkinManager().setBaseVariant(baseVariant);

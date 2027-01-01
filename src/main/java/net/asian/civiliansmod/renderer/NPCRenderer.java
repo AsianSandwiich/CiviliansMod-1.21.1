@@ -2,7 +2,8 @@ package net.asian.civiliansmod.renderer;
 
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.model.NPCModel;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.render.entity.MobEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
@@ -50,9 +51,9 @@ public class NPCRenderer extends MobEntityRenderer<NPCEntity, NPCRenderState, NP
      * Adjusts the rendering model (default vs. slim) dynamically based on the entity's variant.
      */
     @Override
-    public void render(NPCRenderState livingEntityRenderState, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i) {
+    public void render(NPCRenderState livingEntityRenderState, MatrixStack matrixStack, OrderedRenderCommandQueue queue, CameraRenderState camera) {
         this.model = livingEntityRenderState.slim ? slimModel : defaultModel;
-        super.render(livingEntityRenderState, matrixStack, vertexConsumerProvider, i);
+        super.render(livingEntityRenderState, matrixStack, queue, camera);
     }
 
     /**
@@ -68,8 +69,14 @@ public class NPCRenderer extends MobEntityRenderer<NPCEntity, NPCRenderState, NP
     }
 
     @Override
-    protected void renderLabelIfPresent(NPCRenderState state, Text text, MatrixStack poses, VertexConsumerProvider vertices, int light) {
-        super.renderLabelIfPresent(state, text, poses, vertices, state.downed ? LightmapTextureManager.MAX_LIGHT_COORDINATE : light);
+    protected void renderLabelIfPresent(NPCRenderState state, MatrixStack poses, OrderedRenderCommandQueue queue, CameraRenderState camera) {
+        if (state.downed && !state.invisible && state.squaredDistanceToCamera <= 256) {
+            Text hint = Text.translatable("civilians.battle_buddy.revive_hint", Text.keybind("key.use")).formatted(Formatting.GOLD);
+            queue.submitLabel(poses, new Vec3d(0, state.height + 0.32, 0), 0, hint, false,
+                    LightmapTextureManager.MAX_LIGHT_COORDINATE, state.squaredDistanceToCamera, camera);
+            return;
+        }
+        super.renderLabelIfPresent(state, poses, queue, camera);
     }
 
     @Override
@@ -90,7 +97,7 @@ public class NPCRenderer extends MobEntityRenderer<NPCEntity, NPCRenderState, NP
     @Override
     public void updateRenderState(NPCEntity livingEntity, NPCRenderState livingEntityRenderState, float f) {
         super.updateRenderState(livingEntity, livingEntityRenderState, f);
-        ArmedEntityRenderState.updateRenderState(livingEntity, livingEntityRenderState, itemModels);
+        ArmedEntityRenderState.updateRenderState(livingEntity, livingEntityRenderState, itemModels, f);
         livingEntityRenderState.downed = livingEntity.isDowned();
         if (livingEntityRenderState.downed) {
             livingEntityRenderState.limbSwingAmplitude = 0;
@@ -98,10 +105,6 @@ public class NPCRenderer extends MobEntityRenderer<NPCEntity, NPCRenderState, NP
             livingEntityRenderState.relativeHeadYaw = 0;
             livingEntityRenderState.rightHandItemState.clear();
             livingEntityRenderState.leftHandItemState.clear();
-            if (!livingEntityRenderState.invisible && livingEntityRenderState.squaredDistanceToCamera <= 256) {
-                livingEntityRenderState.displayName = Text.translatable("civilians.battle_buddy.revive_hint", Text.keybind("key.use")).formatted(Formatting.GOLD);
-                livingEntityRenderState.nameLabelPos = new Vec3d(0, livingEntity.getHeight() + 0.32, 0);
-            }
         }
         livingEntityRenderState.texture = livingEntity.getSkinManager().getIdSkin().id();
         livingEntityRenderState.slim = livingEntity.getSkinManager().getIdSkin().slim();

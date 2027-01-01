@@ -2,7 +2,6 @@ package net.asian.civiliansmod.gui;
 
 import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.gui.widgets.TextButtonWidget;
-import net.minecraft.client.font.MultilineText;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -14,10 +13,10 @@ public class ConfirmScreen extends Screen {
     Screen parent;
     ButtonWidget.PressAction confirmAction;
     ButtonWidget.PressAction cancelAction;
-    MultilineText text;
+    Text text;
     int color;
 
-    public ConfirmScreen(Screen parent, ButtonWidget.PressAction confirmAction, ButtonWidget.PressAction cancelAction, MultilineText text, int color) {
+    public ConfirmScreen(Screen parent, ButtonWidget.PressAction confirmAction, ButtonWidget.PressAction cancelAction, Text text, int color) {
         super(Text.literal("confirm"));
         this.parent = parent;
         this.confirmAction = confirmAction;
@@ -43,7 +42,11 @@ public class ConfirmScreen extends Screen {
         super.render(context, mouseX, mouseY, delta);
         int x = width / 2;
         int y = height / 2;
-        text.drawCenterWithShadow(context, x, y - 6, 9, color);
+        int lineY = y - 6;
+        for (var line : textRenderer.wrapLines(text, 280)) {
+            context.drawCenteredTextWithShadow(textRenderer, line, x, lineY, color);
+            lineY += textRenderer.fontHeight;
+        }
     }
 
     @Override

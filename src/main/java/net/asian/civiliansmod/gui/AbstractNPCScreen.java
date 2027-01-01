@@ -9,11 +9,12 @@ import net.asian.civiliansmod.util.NPCUtil;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
+import net.minecraft.client.render.entity.EntityRenderManager;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.entity.LivingEntity;
@@ -339,7 +340,10 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
 
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubleClick) {
+        double mouseX = click.x();
+        double mouseY = click.y();
+        int button = click.button();
         // Container dimensions
         int containerWidth = 256;
         int containerX = customizerLeft();
@@ -366,7 +370,7 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubleClick);
     }
 
     private int variantX(int index) {
@@ -440,7 +444,8 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+        double mouseY = click.y();
         if (this.isScrolling) {
 
             int containerHeight = 166;
@@ -463,7 +468,7 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
             updateScrollBarDimensions();
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        return super.mouseDragged(click, deltaX, deltaY);
     }
 
     @Override
@@ -474,12 +479,12 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(Click click) {
         this.isScrolling = false;
 
         // Reset the grab offset after releasing the scroll bar
         this.scrollbarGrabOffset = 0;
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(click);
     }
 
 
@@ -602,7 +607,7 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
         if (!(entity instanceof LivingEntity living)) return;
 
         MinecraftClient client = MinecraftClient.getInstance();
-        EntityRenderDispatcher dispatcher = client.getEntityRenderDispatcher();
+        EntityRenderManager dispatcher = client.getEntityRenderDispatcher();
 
         EntityRenderer<LivingEntity, ? extends EntityRenderState> renderer =
                 (EntityRenderer<LivingEntity, ? extends EntityRenderState>) dispatcher.getRenderer(living);

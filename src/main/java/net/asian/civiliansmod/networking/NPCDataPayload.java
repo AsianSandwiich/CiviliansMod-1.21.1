@@ -33,7 +33,7 @@ public record NPCDataPayload(UUID npcUuid, String name, boolean paused, boolean 
 
     public static void handlePacket(NPCDataPayload payload, ServerPlayNetworking.Context context) {
         ServerPlayerEntity player = context.player();
-        Entity entity = player.getWorld().getEntity(payload.npcUuid);
+        Entity entity = player.getEntityWorld().getEntity(payload.npcUuid);
         if (entity instanceof NPCEntity npc && !npc.isDowned()) {
             npc.setCustomName(Text.literal(payload.name));
             npc.setPaused(payload.paused);

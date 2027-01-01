@@ -1,5 +1,6 @@
 package net.asian.civiliansmod.gui.widgets;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
@@ -24,7 +25,9 @@ public class DialogueRowEntry extends ElementListWidget.Entry<DialogueRowEntry> 
     }
 
     @Override
-    public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        int x = getX();
+        int y = getY();
 
         int offsetX = 0;
 
@@ -41,9 +44,9 @@ public class DialogueRowEntry extends ElementListWidget.Entry<DialogueRowEntry> 
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubleClick) {
         for (AbstractDialogueEntry entry : dialogueEntryList) {
-            if (entry.mouseClicked(mouseX, mouseY, button)) {
+            if (entry.mouseClicked(click, doubleClick)) {
                 return true;
             }
         }

@@ -1,5 +1,9 @@
 ![CiviliansMod banner](https://cdn.modrinth.com/data/cached_images/74d2a90c531ae5f0bc5467e1fd7c120048a11cd6.png)
 
+## Build and test on Minecraft 1.21.11
+
+Use JDK 21 and run `gradlew.bat build runClientGameTest` on Windows or `./gradlew build runClientGameTest` on macOS and Linux. The client game test opens Minecraft with a temporary singleplayer world. The mod JAR is written to `build/libs`.
+
 ## WHAT IS CIVILIANSMOD?
 
 **CiviliansMod is a great way to bring your survival/creative world to another level. Let's say you are working on a city, town, village, etc. Similar to how villagers are in Minecraft villages, CiviliansMod will make it come alive! In a world with your friends, or just yourself, fill the empty areas of your place with active NPCs! The NPCs will look like players in your world and will walk around, go in and out of your buildings, talk to you and more!**

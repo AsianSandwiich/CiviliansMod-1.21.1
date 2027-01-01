@@ -36,7 +36,7 @@ public record RemoveDialoguePayload(UUID npcUuid, String language, String reason
 
     public static void handlePacket(RemoveDialoguePayload payload, ServerPlayNetworking.Context context) {
         ServerPlayerEntity player = context.player();
-        Entity entity = player.getWorld().getEntity(payload.npcUuid);
+        Entity entity = player.getEntityWorld().getEntity(payload.npcUuid);
         if (!(entity instanceof NPCEntity npc)) return;
 
         NpcChat.ChatReason chatReason = null;

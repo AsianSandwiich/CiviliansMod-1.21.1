@@ -32,7 +32,7 @@ public record AddDialoguePayload(UUID npcUuid, String chatReason, String languag
     }
 
     public void handlePacket(ServerPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof ServerWorld world)) return;
+        ServerWorld world = context.player().getEntityWorld();
         if (!(world.getEntity(this.npcUuid) instanceof NPCEntity entity)) return;
 
         var chatManager = entity.getChatManager();

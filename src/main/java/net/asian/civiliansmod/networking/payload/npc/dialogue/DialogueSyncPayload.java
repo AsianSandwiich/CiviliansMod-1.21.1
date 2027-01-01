@@ -52,7 +52,7 @@ public record DialogueSyncPayload(int npcId, String info) implements CustomPaylo
     }
 
     public void handlePacket(ClientPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof World world)) return;
+        World world = context.player().getEntityWorld();
         if (!(world.getEntityById(this.npcId) instanceof NPCEntity entity)) return;
 
         try {

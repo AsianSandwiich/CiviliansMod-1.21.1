@@ -39,7 +39,7 @@ public record OpenScreenDialoguesPayload(int npcId, String dialogues) implements
     }
 
     public void handlePacket(ClientPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof World world)) return;
+        World world = context.player().getEntityWorld();
         Entity entity = world.getEntityById(this.npcId);
         if (!(entity instanceof NPCEntity npc)) {
             CiviliansMod.LOGGER.warn("[CiviliansMod] Entity with id {} is not an NPCEntity!", npcId);

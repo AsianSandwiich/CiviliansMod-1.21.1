@@ -5,6 +5,7 @@ import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.gui.CustomChatScreen;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
@@ -53,7 +54,9 @@ public class ChatReasonEntryScrollContainer extends ElementListWidget.Entry<Chat
     }
 
     @Override
-    public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        int x = getX();
+        int y = getY();
 
         MinecraftClient client = MinecraftClient.getInstance();
 
@@ -72,7 +75,9 @@ public class ChatReasonEntryScrollContainer extends ElementListWidget.Entry<Chat
         if (open) {
             int i = 15;
             for (DialogueRowEntry entry : entries) {
-                entry.render(context, index, y + i, x, 110, 12, mouseX, mouseY, hovered, tickDelta);
+                entry.setX(x);
+                entry.setY(y + i);
+                entry.render(context, mouseX, mouseY, hovered, tickDelta);
                 i += 15;
             }
         }
@@ -83,12 +88,15 @@ public class ChatReasonEntryScrollContainer extends ElementListWidget.Entry<Chat
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubleClick) {
+        double mouseX = click.x();
+        double mouseY = click.y();
+        int button = click.button();
         if (button != 0) return false;
-        if (openWidget.isMouseOver(mouseX, mouseY)) return openWidget.mouseClicked(mouseX, mouseY, button);
+        if (openWidget.isMouseOver(mouseX, mouseY)) return openWidget.mouseClicked(click, doubleClick);
         if (!open) return false;
         for (DialogueRowEntry row : entries) {
-            if (row.mouseClicked(mouseX, mouseY, button)) return true;
+            if (row.mouseClicked(click, doubleClick)) return true;
         }
         return false;
     }

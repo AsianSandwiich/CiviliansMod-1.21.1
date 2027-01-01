@@ -126,7 +126,7 @@ public class NPCEntity extends PathAwareEntity {
     public NPCEntity(EntityType<? extends PathAwareEntity> entityType, World world) {
         super(entityType, world);
 
-        if (!this.getWorld().isClient()) {
+        if (!this.getEntityWorld().isClient()) {
             this.setCustomNameVisible(true);
             this.sent = new HashSet<>();
         } else {
@@ -207,7 +207,7 @@ public class NPCEntity extends PathAwareEntity {
         boolean active = enabled && canEnterBattleMode();
         boolean wasActive = isBattleBuddy();
         dataTracker.set(IS_BATTLE_BUDDY, active);
-        if (getWorld().isClient()) return;
+        if (getEntityWorld().isClient()) return;
 
         var health = getAttributeInstance(EntityAttributes.MAX_HEALTH);
         if (active) {
@@ -255,20 +255,20 @@ public class NPCEntity extends PathAwareEntity {
     }
 
     public PlayerEntity getFollowPlayer() {
-        PlayerEntity assigned = followPlayerUuid == null ? null : getWorld().getPlayerByUuid(followPlayerUuid);
-        if (!(getWorld() instanceof ServerWorld serverLevel)) return assigned;
+        PlayerEntity assigned = followPlayerUuid == null ? null : getEntityWorld().getPlayerByUuid(followPlayerUuid);
+        if (!(getEntityWorld() instanceof ServerWorld serverLevel)) return assigned;
 
         var server = serverLevel.getServer();
         var profile = server.getHostProfile();
         if (profile == null) return assigned;
 
-        if (followSingleplayerHost) return serverLevel.getPlayerByUuid(profile.getId());
+        if (followSingleplayerHost) return serverLevel.getPlayerByUuid(profile.id());
         if (assigned != null) return assigned;
 
         // Older saves lack the host flag. Private IDE launches can generate a new offline profile each time.
         boolean oldLocalAssignment = followPlayerUuid == null
                 || FabricLoader.getInstance().isDevelopmentEnvironment();
-        return !server.isRemote() && oldLocalAssignment ? serverLevel.getPlayerByUuid(profile.getId()) : null;
+        return !server.isRemote() && oldLocalAssignment ? serverLevel.getPlayerByUuid(profile.id()) : null;
     }
 
     public void updateFollowPlayer(boolean following, PlayerEntity player) {
@@ -277,8 +277,8 @@ public class NPCEntity extends PathAwareEntity {
             followSingleplayerHost = false;
         } else if (!isFollowing() || followPlayerUuid == null || getFollowPlayer() == player) {
             followPlayerUuid = player.getUuid();
-            var profile = getWorld() instanceof ServerWorld serverLevel ? serverLevel.getServer().getHostProfile() : null;
-            followSingleplayerHost = profile != null && profile.getId().equals(followPlayerUuid);
+            var profile = getEntityWorld() instanceof ServerWorld serverLevel ? serverLevel.getServer().getHostProfile() : null;
+            followSingleplayerHost = profile != null && profile.id().equals(followPlayerUuid);
         }
         setFollowing(following);
     }
@@ -291,8 +291,8 @@ public class NPCEntity extends PathAwareEntity {
     public void setWanderRadius(float radius) {
         if (!Float.isFinite(radius)) return;
         float clamped = MathHelper.clamp(radius, 1.0F, 64.0F);
-        if (clamped != getWanderRadius() && !getWorld().isClient()) {
-            wanderCenter = getPos();
+        if (clamped != getWanderRadius() && !getEntityWorld().isClient()) {
+            wanderCenter = getEntityPos();
             getNavigation().stop();
         }
         dataTracker.set(WANDER_RADIUS, clamped);
@@ -300,7 +300,7 @@ public class NPCEntity extends PathAwareEntity {
 
     public Vec3d getWanderCenter() {
         if (wanderCenter == null) {
-            wanderCenter = getPos();
+            wanderCenter = getEntityPos();
         }
         return wanderCenter;
     }
@@ -330,7 +330,7 @@ public class NPCEntity extends PathAwareEntity {
     public void setPaused(boolean paused) {
         this.dataTracker.set(IS_PAUSED, paused);
         if (paused && isBattleBuddy()) setBattleBuddy(false);
-        if (paused && !getWorld().isClient()) {
+        if (paused && !getEntityWorld().isClient()) {
             getNavigation().stop();
         }
     }
@@ -380,7 +380,7 @@ public class NPCEntity extends PathAwareEntity {
         this.setBattleBuddy(savedBattleMode);
         setDowned(isBattleBuddy() && readView.getBoolean("IsDowned", false));
         this.setWanderRadius(readView.getFloat("WanderRadius", 16.0F));
-        wanderCenter = readView.read("WanderCenter", Vec3d.CODEC).orElse(getPos());
+        wanderCenter = readView.read("WanderCenter", Vec3d.CODEC).orElse(getEntityPos());
         this.setTradePreset(readView.getString("TradePreset", "none"));
 
         this.chatManager.setFromReadView(readView);
@@ -446,7 +446,7 @@ public class NPCEntity extends PathAwareEntity {
     protected ActionResult interactMob(PlayerEntity player, Hand hand) {
         if (!isDowned()) return interactStanding(player, hand);
         if (hand != Hand.MAIN_HAND) return ActionResult.PASS;
-        if (!getWorld().isClient()) {
+        if (!getEntityWorld().isClient()) {
             if (getFollowPlayer() == player) {
                 setHealth(getMaxHealth());
                 timeUntilRegen = 20;
@@ -467,7 +467,7 @@ public class NPCEntity extends PathAwareEntity {
 
         ItemStack heldItem = player.getStackInHand(hand);
         if (heldItem.isOf(Items.LEAD) && !this.hasPassengers()) {
-            if (!this.getWorld().isClient()) {
+            if (!this.getEntityWorld().isClient()) {
                 if (this.canBeLeashedBy(player)) {
                     this.attachLeash(player, true);
                     return ActionResult.SUCCESS;
@@ -476,7 +476,7 @@ public class NPCEntity extends PathAwareEntity {
         }
 
         if (player.isSneaking()) {
-            if (!this.getWorld().isClient()) {
+            if (!this.getEntityWorld().isClient()) {
                 this.getNavigation().stop();
 
                 if (player instanceof ServerPlayerEntity serverPlayer && !hasSentTo(player.getUuid())) {
@@ -497,7 +497,7 @@ public class NPCEntity extends PathAwareEntity {
                 return ActionResult.SUCCESS;
             }
         } else {
-            if (!this.getWorld().isClient()) {
+            if (!this.getEntityWorld().isClient()) {
                 this.getNavigation().stop();
                 speakTo(player, NpcChat.ChatReason.INTERACT);
             }

@@ -45,7 +45,7 @@ public record ChangeSkinPayload(UUID npcUuid, boolean slim, byte[] skin) impleme
     }
 
     public void handlePacket(ServerPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof ServerWorld world)) return;
+        ServerWorld world = context.player().getEntityWorld();
         if (!(world.getEntity(this.npcUuid) instanceof NPCEntity entity)) return;
         if (!isValidSkin(skin)) return;
 
