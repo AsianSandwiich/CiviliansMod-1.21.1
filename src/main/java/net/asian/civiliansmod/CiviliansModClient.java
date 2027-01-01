@@ -18,7 +18,6 @@ import net.minecraft.client.model.Dilation;
 import net.minecraft.client.model.TexturedModelData;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.util.Identifier;
 
 public class CiviliansModClient implements ClientModInitializer {
@@ -51,6 +50,7 @@ public class CiviliansModClient implements ClientModInitializer {
         });
 
         CustomS2CNetworking.intialize();
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> NPCUtil.clearSyncedSkins(client)));
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             String lang = client.getLanguageManager().getLanguage();

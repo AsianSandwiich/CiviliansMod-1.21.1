@@ -2,6 +2,8 @@ package net.asian.civiliansmod.gui;
 
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.gui.widgets.TextButtonWidget;
+import net.asian.civiliansmod.networking.payload.npc.dialogue.ClientDialogueSyncPayload;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -16,8 +18,13 @@ public class AbstractConfigScreen extends Screen {
 
 
     @Override
+    public boolean shouldPause() { return false; }
+
+    protected int panelCenterX() { return width / 2; }
+
+    @Override
     protected void init() {
-        int x = width / 2;
+        int x = panelCenterX();
         int y = height / 2;
 
         int skinSelectionColor = this instanceof AbstractNPCScreen ? 0x00FF00 : 0xFFFFFFFF;
@@ -28,7 +35,9 @@ public class AbstractConfigScreen extends Screen {
         int chatSelectionColor = this instanceof CustomChatScreen ? 0x00FF00 : 0xFFFFFFFF;
         TextButtonWidget chatSelection = new TextButtonWidget(x + 3, y - 78, 85, 13, Text.translatable("civilians.gui.chat"), (button) -> {
             MinecraftClient.getInstance().setScreen(new CustomChatScreen(npc));
-        }, 0xFFFFFFFF, chatSelectionColor);
+            ClientPlayNetworking.send(new ClientDialogueSyncPayload(npc.getUuid()));
+        },
+        0xFFFFFFFF, chatSelectionColor);
 
         this.addDrawableChild(skinSelection);
         this.addDrawableChild(chatSelection);

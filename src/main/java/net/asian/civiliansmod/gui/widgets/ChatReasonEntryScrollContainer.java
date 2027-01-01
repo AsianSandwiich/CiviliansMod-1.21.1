@@ -4,37 +4,42 @@ import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.gui.CustomChatScreen;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
 import net.minecraft.client.gui.widget.ElementListWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
-
 import java.util.ArrayList;
 import java.util.List;
 
 public class ChatReasonEntryScrollContainer extends ElementListWidget.Entry<ChatReasonEntryScrollContainer> {
     List<DialogueRowEntry> entries = new ArrayList<>();
-
     boolean open = true;
     NpcChat.ChatReason chatReason;
 
     OpenWidget openWidget;
 
-    public ChatReasonEntryScrollContainer(NPCEntity npc, final NpcChat.ChatReason chatReason, List<String> strings, CustomChatScreen screen) {
+    public ChatReasonEntryScrollContainer(NPCEntity npc, NpcChat.ChatReason chatReason,
+                                          List<String> strings, List<String> legacy, CustomChatScreen screen) {
         this.chatReason = chatReason;
-        for (int i = 0; i < strings.size(); i += 2) {
-            entries.add(new DialogueRowEntry(npc, chatReason, strings.subList(i, Math.min(i + 2, strings.size())), i, screen));
+        List<AbstractDialogueEntry> items = new ArrayList<>();
+        addDialogueEntries(items, npc, chatReason, strings, screen, false);
+        addDialogueEntries(items, npc, chatReason, legacy, screen, true);
+        items.add(new AddDialogueEntry(npc, 0, 0, 112, 12, chatReason, screen, false));
+        for (int i = 0; i < items.size(); i += 2) {
+            entries.add(new DialogueRowEntry(items.subList(i, Math.min(i + 2, items.size()))));
         }
-        if (strings.size() % 2 == 0) {
-            entries.add(new DialogueRowEntry(npc, chatReason, new ArrayList<>(), strings.size(), screen));
+
+        openWidget = new OpenWidget(0, 0, 10, 10, this, button -> open = !open);
+    }
+
+    private static void addDialogueEntries(List<AbstractDialogueEntry> items, NPCEntity npc, NpcChat.ChatReason reason,
+                                           List<String> lines, CustomChatScreen screen, boolean legacyCustom) {
+        for (int i = 0; i < lines.size(); i++) {
+            items.add(new DialogueEntry(npc, screen, reason, lines.get(i), i, legacyCustom));
         }
-        openWidget = new OpenWidget(0, 0, 10, 10, this, button -> {
-            open = !open;
-            screen.init();
-        });
     }
 
     @Override
@@ -49,15 +54,25 @@ public class ChatReasonEntryScrollContainer extends ElementListWidget.Entry<Chat
 
     @Override
     public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+
+        MinecraftClient client = MinecraftClient.getInstance();
+
+        //background first
+        context.drawGuiTexture(RenderLayer::getGuiTextured, Identifier.ofVanilla("widget/button"), x, y, 145, 13, ColorHelper.fromFloats(1.0f, 0.5f, 0.5f, 1.0f));
+
+        //arrow
         openWidget.setX(x + 1);
         openWidget.setY(y);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, Identifier.ofVanilla("widget/button"), x, y, 145, 13, ColorHelper.fromFloats(1.0f, 0.5f, 0.5f, 1.0f));
         openWidget.render(context, mouseX, mouseY, tickDelta);
-        context.drawText(MinecraftClient.getInstance().textRenderer, chatReason.getName(), x + 11, y + 2, 0xFFFFFF, true);
+
+        //dialogue up also with Pipelines
+        context.drawTextWithShadow(client.textRenderer, String.valueOf(chatReason.getName()), x + 15, y + 3, 0xFFFFFFFF);
+
+        //entrys
         if (open) {
             int i = 15;
             for (DialogueRowEntry entry : entries) {
-                entry.render(context, 0, y + i, x, 110, 12, mouseX, mouseY, hovered, tickDelta);
+                entry.render(context, index, y + i, x, 110, 12, mouseX, mouseY, hovered, tickDelta);
                 i += 15;
             }
         }
@@ -67,10 +82,13 @@ public class ChatReasonEntryScrollContainer extends ElementListWidget.Entry<Chat
         return 15 + (open ? (entries.size() * 15) : 0);
     }
 
-    public boolean onClick(double mouseX, double mouseY) {
-        if (openWidget.isMouseOver(mouseX, mouseY)) {
-            openWidget.onClick(mouseX, mouseY);
-            return true;
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button != 0) return false;
+        if (openWidget.isMouseOver(mouseX, mouseY)) return openWidget.mouseClicked(mouseX, mouseY, button);
+        if (!open) return false;
+        for (DialogueRowEntry row : entries) {
+            if (row.mouseClicked(mouseX, mouseY, button)) return true;
         }
         return false;
     }

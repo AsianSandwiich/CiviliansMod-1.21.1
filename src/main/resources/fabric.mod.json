@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "${mod_id}",
-  "name": "${mod_name}",
+  "id": "civiliansmod",
+  "name": "Civilians Mod",
   "version": "${version}",
-  "description": "${mod_description}",
+  "description": "A client and server side Minecraft mod introducing civilians.",
   "icon": "assets/civiliansmod/icon.png",
   "authors": [
     "AsianSandwiich"

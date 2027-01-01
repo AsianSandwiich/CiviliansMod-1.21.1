@@ -35,6 +35,7 @@ public record SyncSkinPayload(int npcId, int id) implements CustomPayload {
             return;
         }
         if(entityById instanceof NPCEntity npcEntity) {
+            npcEntity.getSkinManager().setBaseVariant(id);
             npcEntity.getSkinManager().setIdSkin(NPCUtil.getNPCTexture(id));
         }
     }

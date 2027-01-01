@@ -1,6 +1,7 @@
 package net.asian.civiliansmod.gui.widgets;
 
 import net.asian.civiliansmod.chat.NpcChat;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.render.RenderLayer;
@@ -27,9 +28,11 @@ public class AbstractDialogueEntry extends ButtonWidget {
     }
 
     @Override
-    public void onClick(double mouseX, double mouseY) {
-        if(isMouseOver(mouseX, mouseY)) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (this.active && this.visible && this.isMouseOver(mouseX, mouseY)) {
             this.onPress.onPress(this);
+            return true;
         }
+        return false;
     }
 }

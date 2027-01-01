@@ -2,8 +2,6 @@ package net.asian.civiliansmod.renderer;
 
 import net.minecraft.client.render.entity.state.BipedEntityRenderState;
 import net.minecraft.client.render.item.ItemRenderState;
-import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.client.util.SkinTextures;
 import net.minecraft.entity.passive.ParrotEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -12,8 +10,8 @@ import org.jetbrains.annotations.Nullable;
 
 public class NPCRenderState extends BipedEntityRenderState {
     public boolean slim;
+    public boolean downed;
     public Identifier texture;
-
     public boolean spectator;
     public boolean hatVisible = true;
     public boolean jacketVisible = true;
@@ -21,11 +19,8 @@ public class NPCRenderState extends BipedEntityRenderState {
     public boolean rightPantsLegVisible = true;
     public boolean leftSleeveVisible = true;
     public boolean rightSleeveVisible = true;
-    public boolean capeVisible = true;
     public float glidingTicks;
-    public boolean applyFlyingRotation;
-    public float flyingRotation;
-    public boolean handSwinging;
+
     @Nullable
     public Text playerName;
     @Nullable
