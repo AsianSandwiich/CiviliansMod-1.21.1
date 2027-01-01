@@ -2,23 +2,16 @@ package net.asian.civiliansmod.gui.widgets;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
 
 @SuppressWarnings("unused")
 @Environment(EnvType.CLIENT)
 public class TextButtonWidget extends ButtonWidget {
     int textColor = 0xFFFFFF;
     int buttonColor = 0xFFFFFF;
-
-    private static final ButtonTextures TEXTURES = new ButtonTextures(
-            Identifier.of("widget/button"), Identifier.of("widget/button_disabled"), Identifier.of("widget/button_highlighted")
-    );
 
     public TextButtonWidget(int x, int y, int width, int height, Text text, PressAction onPress) {
         super(x, y, width, height, text, onPress, DEFAULT_NARRATION_SUPPLIER);
@@ -41,11 +34,22 @@ public class TextButtonWidget extends ButtonWidget {
     }
 
     @Override
-    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        context.drawGuiTexture(TEXTURES.get(this.active, this.isSelected()), this.getX(), this.getY(), this.getWidth(), this.getHeight());
-        int i = this.active ? textColor & 0xFFFFFF : 10526880;
-        this.drawMessage(context, client.textRenderer, i | MathHelper.ceil(this.alpha * 255.0F) << 24);
+    public void drawMessage(DrawContext context, TextRenderer textRenderer, int color) {
+        int labelColor = active ? (color & 0xFF000000) | (textColor & 0xFFFFFF) : color;
+        int labelWidth = textRenderer.getWidth(getMessage());
+        int availableWidth = getWidth() - 4;
+        if (labelWidth <= availableWidth || availableWidth <= 0) {
+            super.drawMessage(context, textRenderer, labelColor);
+            return;
+        }
+
+        float scale = (float) availableWidth / labelWidth;
+        var matrices = context.getMatrices();
+        matrices.push();
+        matrices.translate(getX() + getWidth() / 2.0F, getY() + getHeight() / 2.0F, 0);
+        matrices.scale(scale, scale, 1);
+        context.drawCenteredTextWithShadow(textRenderer, getMessage(), 0, -(textRenderer.fontHeight / 2), labelColor);
+        matrices.pop();
     }
 
 }

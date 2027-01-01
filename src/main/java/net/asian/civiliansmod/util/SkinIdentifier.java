@@ -15,9 +15,9 @@ public record SkinIdentifier(Identifier id, boolean slim, boolean custom) {
 
     @Override
     public boolean equals(Object obj) {
-        if (!(obj instanceof SkinIdentifier(Identifier id1, boolean slim1, boolean custom1))) return false;
-        if (!id1.equals(id)) return false;
-        if (slim != slim1) return false;
-        return custom == custom1;
+        if (!(obj instanceof SkinIdentifier other)) return false;
+        if (!other.id.equals(id)) return false;
+        if (slim != other.slim) return false;
+        return custom == other.custom;
     }
 }

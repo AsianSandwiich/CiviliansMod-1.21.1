@@ -100,7 +100,7 @@ public class NPCFollowPlayerGoal extends Goal {
             double gap = offset.dotProduct(travel);
             double error = gap - FOLLOW_DISTANCE;
             double correction = Math.abs(error) < 0.65 ? 0 : error * 0.22;
-            desiredSpeed = Math.clamp(playerSpeed * 4.5 + correction, 0.0, 2.8);
+            desiredSpeed = net.minecraft.util.math.MathHelper.clamp(playerSpeed * 4.5 + correction, 0.0, 2.8);
             // Keep steering toward the player's trail instead of shifting sideways at each jump.
             destination = position.subtract(travel.multiply(1.7));
         } else {
@@ -113,14 +113,14 @@ public class NPCFollowPlayerGoal extends Goal {
                 desiredSpeed = 0.60;
             } else if (closingGap) {
                 destination = position.add(away.multiply(1.7));
-                desiredSpeed = Math.clamp((distance - STOP_APPROACH_DISTANCE) * 0.4, 0.45, 1.8);
+                desiredSpeed = net.minecraft.util.math.MathHelper.clamp((distance - STOP_APPROACH_DISTANCE) * 0.4, 0.45, 1.8);
             } else {
                 destination = pathDestination;
                 desiredSpeed = 0;
             }
         }
 
-        speed += Math.clamp(desiredSpeed - speed, -0.12, 0.085);
+        speed += net.minecraft.util.math.MathHelper.clamp(desiredSpeed - speed, -0.12, 0.085);
         if (speed <= 0.02 || destination == null) {
             npc.getNavigation().stop();
             pathDestination = null;
@@ -169,7 +169,7 @@ public class NPCFollowPlayerGoal extends Goal {
                 BlockPos spot = near.add(0, dy, 0);
                 if (!level.isChunkLoaded(ChunkSectionPos.getSectionCoord(spot.getX()), ChunkSectionPos.getSectionCoord(spot.getZ()))
                         || !level.getWorldBorder().contains(spot)
-                        || LandPathNodeMaker.getLandNodeType(npc, spot) != PathNodeType.WALKABLE) continue;
+                        || LandPathNodeMaker.getLandNodeType(npc.getWorld(), spot.mutableCopy()) != PathNodeType.WALKABLE) continue;
 
                 Vec3d destination = Vec3d.ofBottomCenter(spot);
                 var bounds = npc.getBoundingBox().offset(destination.subtract(npc.getPos()));

@@ -11,6 +11,7 @@ import net.asian.civiliansmod.gui.widgets.GlobalChatScrollWidget;
 import net.asian.civiliansmod.gui.widgets.TextButtonWidget;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import java.util.ArrayList;
@@ -32,8 +33,7 @@ public class CustomChatScreen extends AbstractConfigScreen {
         int x = width / 2;
         int y = height / 2;
 
-        chatScrollWidget.setX(x - 114);
-        chatScrollWidget.setY(y - 60);
+        chatScrollWidget.setBounds(x - 114, y - 60);
         chatScrollWidget.refreshChildren();
         this.addDrawableChild(chatScrollWidget);
 
@@ -48,8 +48,17 @@ public class CustomChatScreen extends AbstractConfigScreen {
     }
 
     public void toggleSelection(Selection selection) {
-        if (!selected.remove(selection) && selected.size() < DeleteSelectedDialoguesPayload.MAX_SELECTIONS) {
-            selected.add(selection);
+        if (selected.remove(selection)) {
+            updateDeleteButton();
+            return;
+        }
+        selected.add(selection);
+        String language = MinecraftClient.getInstance().getLanguageManager().getLanguage();
+        var payload = new DeleteSelectedDialoguesPayload(npc.getUuid(), language, List.copyOf(selected));
+        if (!payload.fitsPacket()) {
+            selected.remove(selection);
+            deleteButton.setTooltip(Tooltip.of(Text.translatable("civilians.gui.delete_selection_full")));
+            return;
         }
         updateDeleteButton();
     }
@@ -58,7 +67,8 @@ public class CustomChatScreen extends AbstractConfigScreen {
         if (deleteButton == null) return;
         boolean hasSelection = !selected.isEmpty();
         deleteButton.visible = hasSelection;
-        deleteButton.active = hasSelection && ClientPlayNetworking.canSend(DeleteSelectedDialoguesPayload.ID);
+        deleteButton.setTooltip(null);
+        deleteButton.active = hasSelection && ClientPlayNetworking.canSend(DeleteSelectedDialoguesPayload.TYPE);
         deleteButton.setMessage(selected.isEmpty()
                 ? Text.translatable("civilians.gui.delete_selected")
                 : Text.translatable("civilians.gui.delete_selected_count", selected.size()));
@@ -69,7 +79,7 @@ public class CustomChatScreen extends AbstractConfigScreen {
         MinecraftClient client = MinecraftClient.getInstance();
         String language = client.getLanguageManager().getLanguage();
         client.setScreen(new ConfirmScreen(this, button -> {
-            if (ClientPlayNetworking.canSend(DeleteSelectedDialoguesPayload.ID)) {
+            if (ClientPlayNetworking.canSend(DeleteSelectedDialoguesPayload.TYPE)) {
                 ClientPlayNetworking.send(new DeleteSelectedDialoguesPayload(npc.getUuid(), language, batch));
             }
             selected.clear();
@@ -92,20 +102,24 @@ public class CustomChatScreen extends AbstractConfigScreen {
         });
 
         chatScrollWidget.refreshChildren();
-        chatScrollWidget.setScrollAmount(Math.min(offsetY, chatScrollWidget.getMaxScroll()));
-        chatScrollWidget.refreshScroll();
-
         for (int i = 0; i < chatScrollWidget.children().size() && i < openList.size(); i++) {
             chatScrollWidget.children().get(i).setOpen(openList.get(i));
         }
+        chatScrollWidget.setScrollAmount(offsetY);
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.renderBackground(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        renderBackground(context);
+        super.render(context, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public void renderBackground(DrawContext context) {
+        super.renderBackground(context);
         int x = width / 2;
         int y = height / 2;
-        Identifier guiTexture = Identifier.of("civiliansmod", "textures/gui/chat_gui.png");
+        Identifier guiTexture = new Identifier("civiliansmod", "textures/gui/chat_gui.png");
         context.drawTexture(guiTexture, x - 128, y - 83, 0, 0, 256, 166, 256, 166);
     }
 }

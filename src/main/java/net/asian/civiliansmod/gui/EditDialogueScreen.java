@@ -8,10 +8,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
 
 public class EditDialogueScreen extends AbstractDialogueEditionScreen {
     int index;
@@ -34,26 +30,7 @@ public class EditDialogueScreen extends AbstractDialogueEditionScreen {
             String input = this.textFieldWidget.getText().trim();
             if (input.isEmpty()) return;
 
-            if (customMode) {
-                // custom dialogues
-                List<String> list = npc.getChatManager()
-                        .getCustomDialogues()
-                        .computeIfAbsent(reason, r -> new ArrayList<>(Collections.singletonList("...")));
-                while (list.size() <= index) {
-                    list.add("...");
-                }
-                list.set(index, input);
-            } else {
-                // language dialogue
-                Map<NpcChat.ChatReason, List<String>> langMap = npc.getChatManager().getTranslatedDialogues(language);
-                List<String> list = langMap.computeIfAbsent(reason, key -> new ArrayList<>());
-                while (list.size() <= index) {
-                    list.add("...");
-                }
-                list.set(index, input);
-            }
-            parent.fullInit();
-            EditDialoguePayload payload = new EditDialoguePayload(npc.getUuid(), language, reason.toString(), index, input, customMode);
+            EditDialoguePayload payload = new EditDialoguePayload(npc.getUuid(), language, reason.toString(), index, input, customMode, this.text);
             ClientPlayNetworking.send(payload);
             MinecraftClient.getInstance().setScreen(parent);
         }, 0xFFFFFF, 0xFF00FF00);

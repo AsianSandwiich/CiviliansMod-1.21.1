@@ -11,11 +11,11 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 public class CustomS2CNetworking {
     static {
-        ClientPlayNetworking.registerGlobalReceiver(OpenScreenDialoguesPayload.ID, OpenScreenDialoguesPayload::handlePacket);
-        ClientPlayNetworking.registerGlobalReceiver(ClientNpcSkinPayload.ID, ClientNpcSkinPayload::handlePacket);
-        ClientPlayNetworking.registerGlobalReceiver(SyncSkinPayload.ID, SyncSkinPayload::handlePacket);
-        ClientPlayNetworking.registerGlobalReceiver(NpcSpawnPayload.ID, NpcSpawnPayload::handlePacket);
-        ClientPlayNetworking.registerGlobalReceiver(DialogueSyncPayload.ID, DialogueSyncPayload::handlePacket);
+        ClientPlayNetworking.registerGlobalReceiver(OpenScreenDialoguesPayload.TYPE, OpenScreenDialoguesPayload::handlePacket);
+        ClientPlayNetworking.registerGlobalReceiver(ClientNpcSkinPayload.TYPE, ClientNpcSkinPayload::handlePacket);
+        ClientPlayNetworking.registerGlobalReceiver(SyncSkinPayload.TYPE, SyncSkinPayload::handlePacket);
+        ClientPlayNetworking.registerGlobalReceiver(NpcSpawnPayload.TYPE, NpcSpawnPayload::handlePacket);
+        ClientPlayNetworking.registerGlobalReceiver(DialogueSyncPayload.TYPE, DialogueSyncPayload::handlePacket);
     }
     public static void intialize() {
     }

@@ -3,36 +3,41 @@ package net.asian.civiliansmod.networking.payload.npc.dialogue;
 import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.NPCEntity;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.Uuids;
 import java.util.ArrayList;
 import java.util.UUID;
 
-public record AddDialoguePayload(UUID npcUuid, String chatReason, String language, String dialogue, boolean customMode) implements CustomPayload {
-    public static final CustomPayload.Id<AddDialoguePayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "npc_dialogue_add"));
+public record AddDialoguePayload(UUID npcUuid, String chatReason, String language, String dialogue, boolean customMode) implements FabricPacket {
+    public static final PacketType<AddDialoguePayload> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "npc_dialogue_add"), AddDialoguePayload::read);
 
-    public static final PacketCodec<RegistryByteBuf, AddDialoguePayload> CODEC = PacketCodec.tuple(
-            Uuids.PACKET_CODEC, AddDialoguePayload::npcUuid,
-            PacketCodecs.STRING, AddDialoguePayload::chatReason,
-            PacketCodecs.STRING, AddDialoguePayload::language,
-            PacketCodecs.STRING, AddDialoguePayload::dialogue,
-            PacketCodecs.BOOL, AddDialoguePayload::customMode,
-            AddDialoguePayload::new
-    );
-
-    @Override
-    public Id<? extends CustomPayload> getId() {
-        return ID;
+    private static AddDialoguePayload read(PacketByteBuf buf) {
+        return new AddDialoguePayload(buf.readUuid(), buf.readString(), buf.readString(),
+                buf.readString(), buf.readBoolean());
     }
 
-    public void handlePacket(ServerPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof ServerWorld world)) return;
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeUuid(npcUuid);
+        buf.writeString(chatReason);
+        buf.writeString(language);
+        buf.writeString(dialogue);
+        buf.writeBoolean(customMode);
+    }
+
+    @Override
+    public PacketType<AddDialoguePayload> getType() {
+        return TYPE;
+    }
+
+    public void handlePacket(ServerPlayerEntity player, PacketSender responseSender) {
+        ServerWorld world = player.getServerWorld();
         if (!(world.getEntity(this.npcUuid) instanceof NPCEntity entity)) return;
 
         var chatManager = entity.getChatManager();
@@ -60,6 +65,6 @@ public record AddDialoguePayload(UUID npcUuid, String chatReason, String languag
             CiviliansMod.LOGGER.info("[CiviliansMod] Added dialogue '{}' for NPC {} [{} | lang={}]", dialogue, npcUuid, reason, language);
 
         }
-        entity.getChatManager().markDialoguesDirty(context.player().getUuid());
+        entity.getChatManager().markDialoguesDirty();
     }
 }

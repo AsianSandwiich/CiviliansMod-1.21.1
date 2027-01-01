@@ -17,7 +17,8 @@ public class AbstractDialogueEntry extends ButtonWidget {
     public void render(DrawContext context, int x, int y, int mouseX, int mouseY, boolean hovered, float delta) {
         float tint = hovered ? 0.75F : 1.0F;
         context.setShaderColor(tint, tint, tint, 1.0F);
-        context.drawGuiTexture(Identifier.ofVanilla("widget/button"), x, y, 112, 12);
+        context.drawNineSlicedTexture(net.minecraft.client.gui.widget.ClickableWidget.WIDGETS_TEXTURE,
+                x, y, 112, 12, 4, 20, 200, 20, 0, 66);
         context.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 

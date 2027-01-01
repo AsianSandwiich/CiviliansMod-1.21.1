@@ -8,9 +8,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 public class AddDialogueScreen extends AbstractDialogueEditionScreen {
 
@@ -34,14 +31,6 @@ public class AddDialogueScreen extends AbstractDialogueEditionScreen {
                 return; // no space in input
             }
 
-            if (customMode) {
-                npc.getChatManager().getCustomDialogues().computeIfAbsent(reason, r -> new ArrayList<>()).add(input);
-            } else {
-                Map<NpcChat.ChatReason, List<String>> langMap = npc.getChatManager().getTranslatedDialogues(language);
-                langMap.computeIfAbsent(reason, key -> new ArrayList<>()).add(input);
-            }
-
-            parent.fullInit();
             AddDialoguePayload payload = new AddDialoguePayload(npc.getUuid(), reason.toString(), language, input, customMode);
             ClientPlayNetworking.send(payload);
             MinecraftClient.getInstance().setScreen(parent);

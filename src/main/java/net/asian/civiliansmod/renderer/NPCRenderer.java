@@ -51,8 +51,8 @@ public class NPCRenderer extends MobEntityRenderer<NPCEntity, NPCModel<NPCEntity
 
     @Override
     protected void setupTransforms(NPCEntity npc, MatrixStack matrices, float animationProgress,
-                                   float bodyYaw, float tickDelta, float scale) {
-        super.setupTransforms(npc, matrices, animationProgress, bodyYaw, tickDelta, scale);
+                                   float bodyYaw, float tickDelta) {
+        super.setupTransforms(npc, matrices, animationProgress, bodyYaw, tickDelta);
         if (npc.isDowned()) {
             matrices.translate(0, 0.26, -0.82);
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90));
@@ -67,15 +67,15 @@ public class NPCRenderer extends MobEntityRenderer<NPCEntity, NPCModel<NPCEntity
 
     @Override
     protected void renderLabelIfPresent(NPCEntity npc, Text text, MatrixStack matrices,
-                                        VertexConsumerProvider vertices, int light, float tickDelta) {
+                                        VertexConsumerProvider vertices, int light) {
         if (!npc.isDowned()) {
-            super.renderLabelIfPresent(npc, text, matrices, vertices, light, tickDelta);
+            super.renderLabelIfPresent(npc, text, matrices, vertices, light);
             return;
         }
 
         Text prompt = Text.translatable("civilians.battle_buddy.revive_hint", Text.keybind("key.use"))
                 .formatted(Formatting.GOLD);
-        super.renderLabelIfPresent(npc, prompt, matrices, vertices, LightmapTextureManager.MAX_LIGHT_COORDINATE, tickDelta);
+        super.renderLabelIfPresent(npc, prompt, matrices, vertices, LightmapTextureManager.MAX_LIGHT_COORDINATE);
     }
 
     @Override

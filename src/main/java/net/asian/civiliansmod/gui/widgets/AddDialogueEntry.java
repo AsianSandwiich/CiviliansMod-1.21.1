@@ -10,7 +10,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Identifier;
 
 public class AddDialogueEntry extends AbstractDialogueEntry {
-    Identifier TEXTURE = Identifier.of(CiviliansMod.MOD_ID, "textures/gui/add_button.png");
+    Identifier TEXTURE = new Identifier(CiviliansMod.MOD_ID, "textures/gui/add_button.png");
     boolean customMode;
 
     protected AddDialogueEntry(NPCEntity npc, int x, int y, int width, int height, NpcChat.ChatReason chatReason, CustomChatScreen screen, boolean customMode) {

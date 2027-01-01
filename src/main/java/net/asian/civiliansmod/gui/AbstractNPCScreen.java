@@ -1,6 +1,7 @@
 package net.asian.civiliansmod.gui;
 
 import net.asian.civiliansmod.entity.NPCEntity;
+import net.asian.civiliansmod.gui.widgets.TextButtonWidget;
 import net.asian.civiliansmod.util.SkinIdentifier;
 import net.asian.civiliansmod.networking.payload.npc.skin.ChangeBaseSkinPayload;
 import net.asian.civiliansmod.networking.payload.npc.skin.ChangeSkinPayload;
@@ -20,7 +21,6 @@ import net.minecraft.world.World;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.PathAwareEntity;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -95,11 +95,12 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
 
         // Total rows and visible rows calculation
         int totalRows = (int) Math.ceil(((double) (toRender.size()) / 3)); // Total number of rows
-        int visibleRows = (containerHeight - 55) / ENTITY_SPACING; // Adjust relative to the container height
+        int visibleRows = 2;
 
 
         this.maxScrollOffset = Math.max(0, (totalRows - visibleRows) * ENTITY_SPACING);
 
+        scrollOffset = Math.min(scrollOffset, maxScrollOffset);
         startVariantIndex = scrollOffset / ENTITY_SPACING * 3;
 
         // Scroll bar total height based on the container
@@ -107,7 +108,8 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
 
 
         this.scrollbarHeight = 15;
-        this.scrollbarY = containerY + 40 + (int) ((float) this.scrollOffset / this.maxScrollOffset * (scrollBarTotalHeight - this.scrollbarHeight));
+        double fraction = maxScrollOffset == 0 ? 0 : (double) scrollOffset / maxScrollOffset;
+        this.scrollbarY = containerY + 40 + (int) (fraction * (scrollBarTotalHeight - scrollbarHeight));
     }
 
     protected int customizerLeft() {
@@ -121,7 +123,7 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
 
     private void drawMainContainer(DrawContext context) {
         // Texture Identifier moved here
-        Identifier guiTexture = Identifier.of("civiliansmod", "textures/gui/gui.png");
+        Identifier guiTexture = new Identifier("civiliansmod", "textures/gui/gui.png");
 
         // Define the container size (ensure it matches the dimensions of 'gui.png')
         int containerWidth = 256; // Width of 'gui.png'
@@ -146,13 +148,14 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.renderBackground(context, mouseX, mouseY, delta);
+    public void renderBackground(DrawContext context) {
+        super.renderBackground(context);
         drawMainContainer(context);
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        renderBackground(context);
         super.render(context, mouseX, mouseY, delta);
 
         // Center text
@@ -207,37 +210,36 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
         );
 
         // Follow button
-        ButtonWidget followButton = ButtonWidget.builder(Text.literal(npc.isFollowing() ? "Follow: On" : "Follow: Off"), button -> {
+        ButtonWidget followButton = new TextButtonWidget(containerX + 202, containerY + 71, 49, 20,
+                Text.literal(npc.isFollowing() ? "Follow: On" : "Follow: Off"), button -> {
                     boolean newState = !npc.isFollowing();
                     npc.setFollowing(newState);
                     button.setMessage(Text.literal(newState ? "Follow: On" : "Follow: Off"));
 
                     updateMovementControls();
-                }).dimensions(containerX + 202, containerY + containerHeight - 95, 49, 20)
-                .build();
+                });
         followButton.active = !npc.isPaused();
         this.addDrawableChild(followButton);
 
         // Stay button
-        ButtonWidget pauseButton = ButtonWidget.builder(Text.literal(npc.isPaused() ? "Stay: On" : "Stay: Off"), button -> {
+        ButtonWidget pauseButton = new TextButtonWidget(containerX + 202, containerY + 42, 49, 20,
+                Text.literal(npc.isPaused() ? "Stay: On" : "Stay: Off"), button -> {
                     boolean newState = !npc.isPaused();
                     npc.setPaused(newState);
                     followButton.active = !newState;
                     button.setMessage(Text.literal(newState ? "Stay: On" : "Stay: Off"));
 
                     updateMovementControls();
-                }).dimensions(containerX + 202, containerY + containerHeight - 124, 49, 20)
-                .build();
+                });
         this.addDrawableChild(pauseButton);
 
-        battleBuddyButton = ButtonWidget.builder(
+        battleBuddyButton = new TextButtonWidget(containerX + 202, containerY + 100, 49, 20,
                         Text.literal(npc.isBattleBuddy() ? "Battle: On" : "Battle: Off"),
                         button -> {
                             boolean newState = !npc.isBattleBuddy();
                             npc.setBattleBuddy(newState);
                             updateMovementControls();
-                        }).dimensions(containerX + 202, containerY + containerHeight - 66, 49, 20)
-                .build();
+                        });
         this.addDrawableChild(battleBuddyButton);
 
         // NEW: Wander Scale slider (only visible when Stay and Follow are OFF)
@@ -264,9 +266,6 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
         this.nameInputField.setMaxLength(32);
         this.addSelectableChild(this.nameInputField);
 
-        int totalRows = 22;
-        int visibleRows = (this.height - 100) / ENTITY_SPACING;
-        this.maxScrollOffset = Math.max(0, (totalRows - visibleRows) * ENTITY_SPACING);
         updateScrollBarDimensions();
     }
 
@@ -343,7 +342,7 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
         // Match `renderVanillaScrollBar`
 
         // Check if clicking within the scroll handle
-        if (mouseX >= scrollBarX && mouseX <= scrollBarX + 6 && mouseY >= this.scrollbarY && mouseY <= this.scrollbarY + this.scrollbarHeight) {
+        if (button == 0 && maxScrollOffset > 0 && mouseX >= scrollBarX && mouseX <= scrollBarX + 6 && mouseY >= this.scrollbarY && mouseY <= this.scrollbarY + this.scrollbarHeight) {
             this.isScrolling = true;
 
             // Capture the click offset within the scroll handle
@@ -461,10 +460,11 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        this.scrollOffset = (short) Math.max(0, Math.min(this.scrollOffset - (int) (verticalAmount * ENTITY_SPACING), maxScrollOffset));
+    public boolean mouseScrolled(double mouseX, double mouseY, double verticalAmount) {
+        if (maxScrollOffset == 0 || verticalAmount == 0) return super.mouseScrolled(mouseX, mouseY, verticalAmount);
+        scrollOffset = Math.max(0, Math.min(scrollOffset - (int) Math.signum(verticalAmount) * ENTITY_SPACING, maxScrollOffset));
         updateScrollBarDimensions();
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        return true;
     }
 
     @Override
@@ -602,7 +602,7 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
         Quaternionf cameraAngle = new Quaternionf().rotationX((float) Math.toRadians(18F));
         context.enableScissor(x - scale, y - 2 * scale, x + scale, y + scale);
         try {
-            InventoryScreen.drawEntity(context, x, y, scale, new Vector3f(), rotation, cameraAngle, preview);
+            InventoryScreen.drawEntity(context, x, y, scale, rotation, cameraAngle, preview);
         } finally {
             context.disableScissor();
         }

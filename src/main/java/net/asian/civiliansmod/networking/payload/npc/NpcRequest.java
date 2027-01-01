@@ -3,34 +3,38 @@ package net.asian.civiliansmod.networking.payload.npc;
 import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.NPCEntity;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.Uuids;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.UUID;
 
-public record NpcRequest(UUID npcId) implements CustomPayload {
-    public static final CustomPayload.Id<NpcRequest> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "npc_request"));
+public record NpcRequest(UUID npcId) implements FabricPacket {
+    public static final PacketType<NpcRequest> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "npc_request"), NpcRequest::read);
 
-    public static final PacketCodec<RegistryByteBuf, NpcRequest> CODEC = PacketCodec.tuple(
-            Uuids.PACKET_CODEC, NpcRequest::npcId,
-            NpcRequest::new
-    );
-
-    @Override
-    public Id<? extends CustomPayload> getId() {
-        return ID;
+    private static NpcRequest read(PacketByteBuf buf) {
+        return new NpcRequest(buf.readUuid());
     }
 
-    public void handlePacket(ServerPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof ServerWorld world)) return;
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeUuid(npcId);
+    }
+
+    @Override
+    public PacketType<NpcRequest> getType() {
+        return TYPE;
+    }
+
+    public void handlePacket(ServerPlayerEntity player, PacketSender responseSender) {
+        ServerWorld world = player.getServerWorld();
         if (!(world.getEntity(this.npcId) instanceof NPCEntity entity)) return;
 
     }

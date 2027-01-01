@@ -60,7 +60,7 @@ public class CustomNPCScreen extends AbstractNPCScreen {
         addUploadButtons();
         this.addDrawableChild(new ImageButtonWidget(
                 containerX + 235, containerY + containerHeight - 160, 15, 15,
-                Identifier.of(CiviliansMod.MOD_ID, "textures/gui/reset_button.png"),
+                new Identifier(CiviliansMod.MOD_ID, "textures/gui/reset_button.png"),
                 (press) -> {
                     NPCUtil.refreshTextures();
                     NpcChat.refresh();
@@ -76,8 +76,8 @@ public class CustomNPCScreen extends AbstractNPCScreen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.renderBackground(context, mouseX, mouseY, delta);
+    public void renderBackground(DrawContext context) {
+        super.renderBackground(context);
         boolean sidePanel = usesSidePanel();
         int x = uploadPanelX();
         int y = uploadPanelY();

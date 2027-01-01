@@ -4,12 +4,12 @@ import com.google.gson.Gson;
 import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.NPCEntity;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 
@@ -18,15 +18,20 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 
-public record NpcSpawnPayload(int npcId, String dialogues, byte[] skin) implements CustomPayload {
-    public static final CustomPayload.Id<NpcSpawnPayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "spawn_payload"));
+public record NpcSpawnPayload(int npcId, String dialogues, byte[] skin) implements FabricPacket {
+    public static final PacketType<NpcSpawnPayload> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "spawn_payload"), NpcSpawnPayload::read);
 
-    public static final PacketCodec<RegistryByteBuf, NpcSpawnPayload> CODEC = PacketCodec.tuple(
-            PacketCodecs.INTEGER, NpcSpawnPayload::npcId,
-            PacketCodecs.STRING, NpcSpawnPayload::dialogues,
-            PacketCodecs.BYTE_ARRAY, NpcSpawnPayload::skin,
-            NpcSpawnPayload::new
-    );
+    private static NpcSpawnPayload read(PacketByteBuf buf) {
+        return new NpcSpawnPayload(buf.readInt(), buf.readString(), buf.readByteArray(256 * 1024));
+    }
+
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeInt(npcId);
+        buf.writeString(dialogues);
+        buf.writeByteArray(skin);
+    }
 
     public NpcSpawnPayload(int npcUuid, Map<String, Map<NpcChat.ChatReason, List<String>>> info, Identifier texture) {
         this(
@@ -52,12 +57,12 @@ public record NpcSpawnPayload(int npcId, String dialogues, byte[] skin) implemen
     }
 
     @Override
-    public CustomPayload.Id<? extends CustomPayload> getId() {
-        return ID;
+    public PacketType<NpcSpawnPayload> getType() {
+        return TYPE;
     }
 
-    public void handlePacket(ClientPlayNetworking.Context context) {
-        World world = context.player().getWorld();
+    public void handlePacket(ClientPlayerEntity player, PacketSender responseSender) {
+        World world = player.getWorld();
         if (!(world.getEntityById(this.npcId) instanceof NPCEntity entity)) return;
         if (skin.length != 16384) return;
         entity.getSkinManager().setSkinByteArray(skin);

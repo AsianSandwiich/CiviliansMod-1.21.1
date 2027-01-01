@@ -3,39 +3,42 @@ package net.asian.civiliansmod.networking.payload.npc.dialogue;
 import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.NPCEntity;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.Uuids;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-public record RemoveDialoguePayload(UUID npcUuid, String language, String reason, String dialogue, boolean customMode) implements CustomPayload {
-    public static final CustomPayload.Id<RemoveDialoguePayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "remove_dialogue"));
+public record RemoveDialoguePayload(UUID npcUuid, String language, String reason, String dialogue, boolean customMode) implements FabricPacket {
+    public static final PacketType<RemoveDialoguePayload> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "remove_dialogue"), RemoveDialoguePayload::read);
 
-    public static final PacketCodec<RegistryByteBuf, RemoveDialoguePayload> CODEC = PacketCodec.tuple(
-            Uuids.PACKET_CODEC, RemoveDialoguePayload::npcUuid,
-            PacketCodecs.STRING, RemoveDialoguePayload::language,
-            PacketCodecs.STRING, RemoveDialoguePayload::reason,
-            PacketCodecs.STRING, RemoveDialoguePayload::dialogue,
-            PacketCodecs.BOOL, RemoveDialoguePayload::customMode,
-            RemoveDialoguePayload::new
-    );
-
-    @Override
-    public Id<? extends CustomPayload> getId() {
-        return ID;
+    private static RemoveDialoguePayload read(PacketByteBuf buf) {
+        return new RemoveDialoguePayload(buf.readUuid(), buf.readString(), buf.readString(),
+                buf.readString(), buf.readBoolean());
     }
 
-    public static void handlePacket(RemoveDialoguePayload payload, ServerPlayNetworking.Context context) {
-        ServerPlayerEntity player = context.player();
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeUuid(npcUuid);
+        buf.writeString(language);
+        buf.writeString(reason);
+        buf.writeString(dialogue);
+        buf.writeBoolean(customMode);
+    }
+
+    @Override
+    public PacketType<RemoveDialoguePayload> getType() {
+        return TYPE;
+    }
+
+    public static void handlePacket(RemoveDialoguePayload payload, ServerPlayerEntity player, PacketSender responseSender) {
         Entity entity = player.getServerWorld().getEntity(payload.npcUuid);
         if (!(entity instanceof NPCEntity npc)) return;
 
@@ -65,6 +68,6 @@ public record RemoveDialoguePayload(UUID npcUuid, String language, String reason
                 dialogues.remove(payload.dialogue);
             }
 
-            npc.getChatManager().markDialoguesDirty(player.getUuid());
+            npc.getChatManager().markDialoguesDirty();
         }
     }

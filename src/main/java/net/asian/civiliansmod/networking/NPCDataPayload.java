@@ -1,38 +1,41 @@
 package net.asian.civiliansmod.networking;
 
 import net.asian.civiliansmod.entity.NPCEntity;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.Uuids;
 import java.util.UUID;
 
-public record NPCDataPayload(UUID npcUuid, String name, boolean paused, boolean following, boolean battleBuddy, float wanderRadius) implements CustomPayload {
-    public static final CustomPayload.Id<NPCDataPayload> ID = new CustomPayload.Id<>(Identifier.of("civiliansmod", "npc_data"));
+public record NPCDataPayload(UUID npcUuid, String name, boolean paused, boolean following, boolean battleBuddy, float wanderRadius) implements FabricPacket {
+    public static final PacketType<NPCDataPayload> TYPE = PacketType.create(
+            new Identifier("civiliansmod", "npc_data"), NPCDataPayload::read);
 
-    public static final PacketCodec<RegistryByteBuf, NPCDataPayload> CODEC = PacketCodec.tuple(
-            Uuids.PACKET_CODEC, NPCDataPayload::npcUuid,
-            PacketCodecs.STRING, NPCDataPayload::name,
-            PacketCodecs.BOOL, NPCDataPayload::paused,
-            PacketCodecs.BOOL, NPCDataPayload::following,
-            PacketCodecs.BOOL, NPCDataPayload::battleBuddy,
-            PacketCodecs.FLOAT, NPCDataPayload::wanderRadius,
-            NPCDataPayload::new
-    );
-
-    @Override
-    public Id<? extends CustomPayload> getId() {
-        return ID;
+    private static NPCDataPayload read(PacketByteBuf buf) {
+        return new NPCDataPayload(buf.readUuid(), buf.readString(), buf.readBoolean(),
+                buf.readBoolean(), buf.readBoolean(), buf.readFloat());
     }
 
-    public static void handlePacket(NPCDataPayload payload, ServerPlayNetworking.Context context) {
-        ServerPlayerEntity player = context.player();
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeUuid(npcUuid);
+        buf.writeString(name);
+        buf.writeBoolean(paused);
+        buf.writeBoolean(following);
+        buf.writeBoolean(battleBuddy);
+        buf.writeFloat(wanderRadius);
+    }
+
+    @Override
+    public PacketType<NPCDataPayload> getType() {
+        return TYPE;
+    }
+
+    public static void handlePacket(NPCDataPayload payload, ServerPlayerEntity player, PacketSender responseSender) {
         Entity entity = player.getServerWorld().getEntity(payload.npcUuid);
         if (entity instanceof NPCEntity npc && !npc.isDowned()) {
             npc.setCustomName(Text.literal(payload.name));

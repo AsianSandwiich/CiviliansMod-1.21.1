@@ -6,37 +6,42 @@ import net.asian.civiliansmod.util.NPCUtil;
 import net.asian.civiliansmod.util.SkinIdentifier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.util.Identifier;
 
 
-public record ClientNpcSkinPayload(int npcId, boolean slim, byte[] skin) implements CustomPayload {
-    public static final CustomPayload.Id<ClientNpcSkinPayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "client_npc_skin_update"));
+public record ClientNpcSkinPayload(int npcId, boolean slim, byte[] skin) implements FabricPacket {
+    public static final PacketType<ClientNpcSkinPayload> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "client_npc_skin_update"), ClientNpcSkinPayload::read);
 
-    public static final PacketCodec<RegistryByteBuf, ClientNpcSkinPayload> CODEC = PacketCodec.tuple(
-            PacketCodecs.INTEGER, ClientNpcSkinPayload::npcId,
-            PacketCodecs.BOOL, ClientNpcSkinPayload::slim,
-            PacketCodecs.BYTE_ARRAY, ClientNpcSkinPayload::skin,
-            ClientNpcSkinPayload::new
-    );
+    private static ClientNpcSkinPayload read(PacketByteBuf buf) {
+        return new ClientNpcSkinPayload(buf.readInt(), buf.readBoolean(), buf.readByteArray(256 * 1024));
+    }
 
     @Override
-    public CustomPayload.Id<? extends CustomPayload> getId() {
-        return ID;
+    public void write(PacketByteBuf buf) {
+        buf.writeInt(npcId);
+        buf.writeBoolean(slim);
+        buf.writeByteArray(skin);
+    }
+
+    @Override
+    public PacketType<ClientNpcSkinPayload> getType() {
+        return TYPE;
     }
 
     @Environment(EnvType.CLIENT)
-    public void handlePacket(ClientPlayNetworking.Context context) {
-        ClientWorld clientWorld = context.player().clientWorld;
+    public void handlePacket(ClientPlayerEntity player, PacketSender responseSender) {
+        ClientWorld clientWorld = (ClientWorld) player.getWorld();
         Entity entityById = clientWorld.getEntityById(this.npcId);
 
         try {
@@ -47,7 +52,7 @@ public record ClientNpcSkinPayload(int npcId, boolean slim, byte[] skin) impleme
             }
             String textureName = "synced_npc_skin_" + npcId;
             NativeImageBackedTexture dynamicTexture = new NativeImageBackedTexture(image);
-            Identifier skinIdentifier = Identifier.of(CiviliansMod.MOD_ID, textureName);
+            Identifier skinIdentifier = new Identifier(CiviliansMod.MOD_ID, textureName);
             var textures = MinecraftClient.getInstance().getTextureManager();
             if (!NPCUtil.syncedSkinTextures.add(skinIdentifier)) textures.destroyTexture(skinIdentifier);
             textures.registerTexture(skinIdentifier, dynamicTexture);

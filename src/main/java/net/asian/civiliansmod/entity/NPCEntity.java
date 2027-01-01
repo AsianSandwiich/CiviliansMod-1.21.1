@@ -7,14 +7,11 @@ import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.registry.tag.DamageTypeTags;
-import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.component.type.UnbreakableComponent;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.Identifier;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.network.packet.CustomPayload;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
 import net.asian.civiliansmod.entity.goal.NPCWanderGoal;
 import net.minecraft.entity.ai.goal.LookAtEntityGoal;
 import net.asian.civiliansmod.entity.goal.NPCFollowPlayerGoal;
@@ -28,7 +25,6 @@ import net.asian.civiliansmod.entity.goal.NPCDefendOwnerGoal;
 import net.asian.civiliansmod.gui.CustomNPCScreen;
 import net.asian.civiliansmod.gui.DefaultNPCScreen;
 import net.asian.civiliansmod.gui.SlimNPCScreen;
-import net.asian.civiliansmod.networking.payload.npc.dialogue.OpenScreenDialoguesPayload;
 import net.asian.civiliansmod.networking.payload.npc.skin.ClientNpcSkinPayload;
 import net.asian.civiliansmod.networking.payload.npc.skin.SyncSkinPayload;
 import net.asian.civiliansmod.util.NPCUtil;
@@ -60,13 +56,14 @@ import net.minecraft.item.Items;
 import net.minecraft.world.World;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
+import com.mojang.datafixers.util.Either;
 import net.minecraft.util.math.Vec3d;
 import java.util.*;
 
 public class NPCEntity extends PathAwareEntity {
     private static final com.mojang.serialization.Codec<UUID> FOLLOW_UUID_CODEC =
-            com.mojang.serialization.Codec.withAlternative(Uuids.CODEC, Uuids.STRING_CODEC);
+            com.mojang.serialization.Codec.either(Uuids.CODEC, Uuids.STRING_CODEC)
+                    .xmap(value -> value.map(uuid -> uuid, uuid -> uuid), Either::left);
     private static final TrackedData<Boolean> IS_PAUSED = DataTracker.registerData(NPCEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Boolean> IS_FOLLOWING = DataTracker.registerData(NPCEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
 
@@ -75,7 +72,7 @@ public class NPCEntity extends PathAwareEntity {
     private static final TrackedData<Boolean> IS_DOWNED = DataTracker.registerData(NPCEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final String BATTLE_SWORD_TAG = "civiliansmod_battle_sword";
     private static final EntityAttributeModifier BATTLE_HEALTH = new EntityAttributeModifier(
-            Identifier.of(CiviliansMod.MOD_ID, "battle_health"), 20, EntityAttributeModifier.Operation.ADD_VALUE);
+            UUID.fromString("250fcc61-eb9e-44d4-98ca-49b1ca83def2"), "civiliansmod.battle_health", 20, EntityAttributeModifier.Operation.ADDITION);
     private ItemStack stowedMainHand = ItemStack.EMPTY;
     private UUID followPlayerUuid;
     private boolean followSingleplayerHost;
@@ -118,10 +115,10 @@ public class NPCEntity extends PathAwareEntity {
 
     public void syncSkinTo(ServerPlayerEntity player) {
         byte[] customSkin = skinManager.getSkinByteArray();
-        CustomPayload payload = customSkin == null
+        FabricPacket payload = customSkin == null
                 ? new SyncSkinPayload(getId(), skinManager.getBaseVariant())
                 : new ClientNpcSkinPayload(getId(), skinManager.isSlimModel(), customSkin);
-        if (ServerPlayNetworking.canSend(player, payload.getId())) {
+        if (ServerPlayNetworking.canSend(player, payload.getType())) {
             ServerPlayNetworking.send(player, payload);
         }
     }
@@ -138,15 +135,15 @@ public class NPCEntity extends PathAwareEntity {
     }
 
     @Override
-    protected void initDataTracker(DataTracker.Builder builder) {
+    protected void initDataTracker() {
         this.chatManager = new ChatManager(this);
-        super.initDataTracker(builder);
-        builder.add(IS_PAUSED, false);
-        builder.add(IS_FOLLOWING, false);
-        builder.add(IS_BATTLE_BUDDY, false);
-        builder.add(IS_DOWNED, false);
-        builder.add(WANDER_RADIUS, 16.0F); // Default 16 block radius
-        builder.add(TRADE_PRESET, "none"); // Default no trade preset
+        super.initDataTracker();
+        dataTracker.startTracking(IS_PAUSED, false);
+        dataTracker.startTracking(IS_FOLLOWING, false);
+        dataTracker.startTracking(IS_BATTLE_BUDDY, false);
+        dataTracker.startTracking(IS_DOWNED, false);
+        dataTracker.startTracking(WANDER_RADIUS, 16.0F); // Default 16 block radius
+        dataTracker.startTracking(TRADE_PRESET, "none"); // Default no trade preset
     }
 
     @Override
@@ -182,8 +179,8 @@ public class NPCEntity extends PathAwareEntity {
     }
 
     @Override
-    protected EntityDimensions getBaseDimensions(EntityPose pose) {
-        EntityDimensions standing = super.getBaseDimensions(pose);
+    public EntityDimensions getDimensions(EntityPose pose) {
+        EntityDimensions standing = super.getDimensions(pose);
         return isDowned() ? standing.scaled(1.0F, 0.30F) : standing;
     }
 
@@ -214,13 +211,13 @@ public class NPCEntity extends PathAwareEntity {
 
         var health = getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
         if (active) {
-            boolean wasBoosted = health.hasModifier(BATTLE_HEALTH.id());
+            boolean wasBoosted = health.hasModifier(BATTLE_HEALTH);
             if (!wasBoosted) health.addPersistentModifier(BATTLE_HEALTH);
             if (!wasActive && !wasBoosted) setHealth(getMaxHealth());
             equipBattleSword();
         } else {
-            if (health.hasModifier(BATTLE_HEALTH.id())) {
-                health.removeModifier(BATTLE_HEALTH.id());
+            if (health.hasModifier(BATTLE_HEALTH)) {
+                health.removeModifier(BATTLE_HEALTH);
                 setHealth(Math.min(getHealth(), getMaxHealth()));
             }
             putAwayBattleSword();
@@ -235,14 +232,14 @@ public class NPCEntity extends PathAwareEntity {
         if (hasBattleSword()) return;
         stowedMainHand = getMainHandStack();
         ItemStack sword = new ItemStack(Items.STONE_SWORD);
-        sword.set(DataComponentTypes.UNBREAKABLE, new UnbreakableComponent(true));
-        NbtComponent.set(DataComponentTypes.CUSTOM_DATA, sword, tag -> tag.putBoolean(BATTLE_SWORD_TAG, true));
+        sword.getOrCreateNbt().putBoolean("Unbreakable", true);
+        sword.getOrCreateNbt().putBoolean(BATTLE_SWORD_TAG, true);
         equipStack(EquipmentSlot.MAINHAND, sword);
     }
 
     private boolean hasBattleSword() {
-        return getMainHandStack().getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT)
-                .copyNbt().getBoolean(BATTLE_SWORD_TAG);
+        NbtCompound tag = getMainHandStack().getNbt();
+        return tag != null && tag.getBoolean(BATTLE_SWORD_TAG);
     }
 
     private void putAwayBattleSword() {
@@ -252,9 +249,9 @@ public class NPCEntity extends PathAwareEntity {
     }
 
     @Override
-    protected void dropEquipment(ServerWorld level, DamageSource source, boolean recentlyHit) {
+    protected void dropEquipment(DamageSource source, int lootingMultiplier, boolean recentlyHit) {
         putAwayBattleSword();
-        super.dropEquipment(level, source, recentlyHit);
+        super.dropEquipment(source, lootingMultiplier, recentlyHit);
     }
 
     public PlayerEntity getFollowPlayer() {
@@ -357,7 +354,7 @@ public class NPCEntity extends PathAwareEntity {
         this.skinManager.writeNbt(nbt);
 
         if (!stowedMainHand.isEmpty()) {
-            nbt.put("StowedMainHand", ItemStack.CODEC.encodeStart(getRegistryManager().getOps(NbtOps.INSTANCE), stowedMainHand).getOrThrow());
+            nbt.put("StowedMainHand", stowedMainHand.writeNbt(new NbtCompound()));
         }
         if (followPlayerUuid != null) {
             nbt.putUuid("FollowPlayerUUID", followPlayerUuid);
@@ -372,12 +369,10 @@ public class NPCEntity extends PathAwareEntity {
         super.readCustomDataFromNbt(nbt);
         this.setPaused(nbt.getBoolean("IsPaused"));
         this.setFollowing(nbt.getBoolean("IsFollowing"));
-        stowedMainHand = Optional.ofNullable(nbt.get("StowedMainHand"))
-                .flatMap(stack -> ItemStack.CODEC.parse(getRegistryManager().getOps(NbtOps.INSTANCE), stack).result())
-                .orElse(ItemStack.EMPTY);
+        stowedMainHand = ItemStack.fromNbt(nbt.getCompound("StowedMainHand"));
         boolean savedBattleMode = nbt.getBoolean("IsBattleBuddy");
         var health = getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
-        if (savedBattleMode && !health.hasModifier(BATTLE_HEALTH.id()) && health.getBaseValue() == 40.0) {
+        if (savedBattleMode && !health.hasModifier(BATTLE_HEALTH) && health.getBaseValue() == 40.0) {
             // Older saves stored the boost in the base attribute.
             health.setBaseValue(20.0);
             health.addPersistentModifier(BATTLE_HEALTH);
@@ -492,9 +487,7 @@ public class NPCEntity extends PathAwareEntity {
 
                 if (player instanceof ServerPlayerEntity serverPlayer && !hasSentTo(player.getUuid())) {
                     markSentTo(player.getUuid());
-                    OpenScreenDialoguesPayload payload =
-                            new OpenScreenDialoguesPayload(this.getId(), this.getChatManager().getDialogues());
-                    ServerPlayNetworking.send(serverPlayer, payload);
+                    chatManager.syncDialoguesTo(serverPlayer);
                     CiviliansMod.LOGGER.info("[CiviliansMod] Sent dialogues for NPC {}", this.getId());
                 }
                 return ActionResult.SUCCESS;

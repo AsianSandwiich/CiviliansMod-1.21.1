@@ -15,6 +15,6 @@ final class NpcNbt {
     }
 
     static <T> void write(NbtCompound nbt, String key, Codec<T> codec, T value) {
-        nbt.put(key, codec.encodeStart(NbtOps.INSTANCE, value).getOrThrow());
+        nbt.put(key, codec.encodeStart(NbtOps.INSTANCE, value).getOrThrow(false, error -> { throw new IllegalStateException(error); }));
     }
 }

@@ -15,12 +15,17 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
     CustomChatScreen screen;
 
     public GlobalChatScrollWidget(NPCEntity npc, MinecraftClient minecraftClient, int width, int height, int x, int y, int itemHeight, CustomChatScreen screen) {
-        super(minecraftClient, width, height, y, itemHeight);
+        super(minecraftClient, width, height, y, y + height, itemHeight);
         this.npc = npc;
         this.screen = screen;
 
-        this.setPosition(x, y);
+        this.setLeftPos(x);
         refreshChildren();
+    }
+
+    public void setBounds(int x, int y) {
+        updateSize(width, height, y, y + height);
+        setLeftPos(x);
     }
 
     public void refreshChildren() {
@@ -38,10 +43,11 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
 
     @Override
     public int getRowLeft() {
-        return this.getX();
+        return this.left;
     }
 
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         this.enableScissor(context);
         this.renderList(context, mouseX, mouseY, delta);
         context.disableScissor();
@@ -49,25 +55,26 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
     }
 
     protected void renderScrollBar(DrawContext context) {
-        if (this.visible && getMaxScroll() > 0) {
+        if (getMaxScroll() > 0) {
             int contentHeight = getMaxPosition();
             int visibleHeight = this.height;
 
             int scrollbarHeight = (int) ((float) visibleHeight * visibleHeight / (float) contentHeight);
             scrollbarHeight = MathHelper.clamp(scrollbarHeight, 32, visibleHeight - 8);
 
-            int scrollY = (int) (this.getScrollAmount() * (visibleHeight - scrollbarHeight) / (float) getMaxScroll()) + this.getY();
-            scrollY = Math.max(scrollY, this.getY());
+            int scrollY = (int) (this.getScrollAmount() * (visibleHeight - scrollbarHeight) / (float) getMaxScroll()) + this.top;
+            scrollY = Math.max(scrollY, this.top);
 
-            int scrollbarX = this.getScrollbarX();
+            int scrollbarX = this.getScrollbarPositionX();
             // No need for blend states in modern versions as DrawContext handles it
             context.fill(scrollbarX, scrollY - 2, scrollbarX + 3, scrollY + scrollbarHeight, 0xFFAAAAAA);
         }
     }
 
 
-    protected int getEntryTop(int index) {
-        int y = this.getY() - (int) this.getScrollAmount();
+    @Override
+    protected int getRowTop(int index) {
+        int y = this.top - (int) this.getScrollAmount();
         for (int i = 0; i < index; i++) {
             y += this.children().get(i).getHeight();
         }
@@ -84,12 +91,12 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
         int rowWidth = this.getRowWidth();
         int entryCount = this.getEntryCount();
 
-        int y = this.getY() - (int) this.getScrollAmount();
+        int y = this.top - (int) this.getScrollAmount();
         for (int i = 0; i < entryCount; i++) {
             ChatReasonEntryScrollContainer entry = this.children().get(i);
             int entryHeight = entry.getHeight();
 
-            if (y + entryHeight >= this.getY() && y <= this.getBottom()) {
+            if (y + entryHeight >= this.top && y <= this.bottom) {
                 this.renderEntry(context, mouseX, mouseY, delta, i, rowLeft, y, rowWidth, entryHeight);
             }
 
@@ -98,31 +105,31 @@ public class GlobalChatScrollWidget extends ElementListWidget<ChatReasonEntryScr
     }
 
     @Override
-    public boolean mouseScrolled(double d, double e, double f, double g) {
-        if (!this.visible) {
-            return false;
-        } else {
-            this.setScrollAmount(this.getScrollAmount() - g * 15.0);
-            return true;
-        }
+    public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        if (!isMouseOver(mouseX, mouseY)) return false;
+        setScrollAmount(getScrollAmount() - amount * 15.0);
+        return true;
     }
 
     @Override
     public int getMaxScroll() {
-        return Math.max(0, getMaxPosition() - this.getHeight());
+        return Math.max(0, getMaxPosition() - (this.bottom - this.top));
     }
 
     @Override
-    protected int getScrollbarX() {
-        return this.getX() + this.width - 3;
+    protected int getScrollbarPositionX() {
+        return this.left + this.width - 3;
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!this.isMouseOver(mouseX, mouseY)) return false;
-        if (mouseX >= getScrollbarX()) return super.mouseClicked(mouseX, mouseY, button);
+        if (mouseX >= getScrollbarPositionX()) {
+            updateScrollingState(mouseX, mouseY, button);
+            return button == 0 && getMaxScroll() > 0;
+        }
 
-        int y = getY() - (int) getScrollAmount();
+        int y = top - (int) getScrollAmount();
         for (ChatReasonEntryScrollContainer container : children()) {
             if (mouseY >= y && mouseY < y + container.getHeight()) {
                 boolean handled = container.mouseClicked(mouseX, mouseY, button);

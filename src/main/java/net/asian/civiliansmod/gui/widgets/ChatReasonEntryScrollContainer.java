@@ -57,7 +57,8 @@ public class ChatReasonEntryScrollContainer extends ElementListWidget.Entry<Chat
 
         //background first
         context.setShaderColor(0.5F, 0.5F, 1.0F, 1.0F);
-        context.drawGuiTexture(Identifier.ofVanilla("widget/button"), x, y, 145, 13);
+        context.drawNineSlicedTexture(net.minecraft.client.gui.widget.ClickableWidget.WIDGETS_TEXTURE,
+                x, y, 145, 13, 4, 20, 200, 20, 0, 66);
         context.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
         //arrow

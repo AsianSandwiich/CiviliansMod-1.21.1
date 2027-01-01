@@ -18,7 +18,7 @@ public class LanguageOptionScreenMixin {
     @Inject(method = "onDone", at = @At("RETURN"))
     private void onDone(CallbackInfo ci) {
         String lang = MinecraftClient.getInstance().getLanguageManager().getLanguage();
-        if (MinecraftClient.getInstance().player == null || !ClientPlayNetworking.canSend(PlayerLanguagePayload.ID)) return;
+        if (MinecraftClient.getInstance().player == null || !ClientPlayNetworking.canSend(PlayerLanguagePayload.TYPE)) return;
         ClientPlayNetworking.send(new PlayerLanguagePayload(MinecraftClient.getInstance().player.getUuid(), lang));
     }
 

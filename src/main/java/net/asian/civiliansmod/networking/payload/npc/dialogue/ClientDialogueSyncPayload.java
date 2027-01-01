@@ -2,44 +2,37 @@ package net.asian.civiliansmod.networking.payload.npc.dialogue;
 
 import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.entity.NPCEntity;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.Uuids;
 
 import java.util.UUID;
 
-public record ClientDialogueSyncPayload(UUID npcUuid) implements CustomPayload {
-    public static final Id<ClientDialogueSyncPayload> ID = new Id<>(Identifier.of(CiviliansMod.MOD_ID, "client_dialogue_sync_request"));
+public record ClientDialogueSyncPayload(UUID npcUuid) implements FabricPacket {
+    public static final PacketType<ClientDialogueSyncPayload> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "client_dialogue_sync_request"), ClientDialogueSyncPayload::read);
 
-    public static final PacketCodec<RegistryByteBuf, ClientDialogueSyncPayload>
-            CODEC = PacketCodec.tuple(
-                Uuids.PACKET_CODEC,
-                ClientDialogueSyncPayload::npcUuid,
-                ClientDialogueSyncPayload::new
-            );
-
-    @Override
-    public Id<? extends CustomPayload> getId() {
-        return ID;
+    private static ClientDialogueSyncPayload read(PacketByteBuf buf) {
+        return new ClientDialogueSyncPayload(buf.readUuid());
     }
 
-    public void handlePacket(ServerPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof ServerWorld world)) return;
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeUuid(npcUuid);
+    }
+
+    @Override
+    public PacketType<ClientDialogueSyncPayload> getType() {
+        return TYPE;
+    }
+
+    public void handlePacket(ServerPlayerEntity player, PacketSender responseSender) {
+        ServerWorld world = player.getServerWorld();
         if (!(world.getEntity(this.npcUuid) instanceof NPCEntity entity)) return;
-        try {
-            ServerPlayNetworking.send(
-                    context.player(),
-                    new DialogueSyncPayload(
-                            entity.getId(),
-                            entity.getChatManager().getDialogues(),
-                            entity.getChatManager().getCustomDialogues()
-                    ));
-        } catch (Exception e) {
-            CiviliansMod.LOGGER.error("[CiviliansMod] Failed sending DialogueSyncPayload for NPC {}", this.npcUuid, e);
-        }
+        entity.getChatManager().syncDialoguesTo(player);
     }
 }

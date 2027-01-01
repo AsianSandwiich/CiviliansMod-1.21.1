@@ -23,10 +23,10 @@ public class ModItems {
 
     // Define a custom item group
     public static final RegistryKey<ItemGroup> CIVILIANS_MOD_GROUP = RegistryKey.of(Registries.ITEM_GROUP.getKey(),
-            Identifier.of(CiviliansMod.MOD_ID, "civilians_mod_group")); // Custom identifier for the item group
+            new Identifier(CiviliansMod.MOD_ID, "civilians_mod_group")); // Custom identifier for the item group
 
     private static Item registerItem(String id, Function<Item.Settings, Item> factory) {
-        return Registry.register(Registries.ITEM, Identifier.of(CiviliansMod.MOD_ID, id), factory.apply(new Item.Settings()));
+        return Registry.register(Registries.ITEM, new Identifier(CiviliansMod.MOD_ID, id), factory.apply(new Item.Settings()));
     }
 
     public static void registerModItems() {

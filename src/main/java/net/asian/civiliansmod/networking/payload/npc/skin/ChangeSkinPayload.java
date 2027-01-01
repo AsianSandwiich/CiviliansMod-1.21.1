@@ -4,13 +4,12 @@ import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.util.NPCUtil;
 import net.asian.civiliansmod.util.SkinIdentifier;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.util.Uuids;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.util.Identifier;
 import net.minecraft.server.world.ServerWorld;
 import javax.imageio.ImageIO;
@@ -19,17 +18,22 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.UUID;
 
-public record ChangeSkinPayload(UUID npcUuid, boolean slim, byte[] skin) implements CustomPayload {
-    public static final CustomPayload.Id<ChangeSkinPayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "npc_skin_edit"));
+public record ChangeSkinPayload(UUID npcUuid, boolean slim, byte[] skin) implements FabricPacket {
+    public static final PacketType<ChangeSkinPayload> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "npc_skin_edit"), ChangeSkinPayload::read);
 
-    private static final int MAX_SKIN_BYTES = 256 * 1024;
+    private static final int MAX_SKIN_BYTES = 32767 - 16 - 1 - 3;
 
-    public static final PacketCodec<RegistryByteBuf, ChangeSkinPayload> CODEC = PacketCodec.tuple(
-            Uuids.PACKET_CODEC, ChangeSkinPayload::npcUuid,
-            PacketCodecs.BOOL, ChangeSkinPayload::slim,
-            PacketCodecs.BYTE_ARRAY, ChangeSkinPayload::skin,
-            ChangeSkinPayload::new
-    );
+    private static ChangeSkinPayload read(PacketByteBuf buf) {
+        return new ChangeSkinPayload(buf.readUuid(), buf.readBoolean(), buf.readByteArray(MAX_SKIN_BYTES));
+    }
+
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeUuid(npcUuid);
+        buf.writeBoolean(slim);
+        buf.writeByteArray(skin);
+    }
 
     public ChangeSkinPayload(UUID npcUuid, boolean slim, SkinIdentifier skinIdentifier) {
         this(
@@ -40,12 +44,12 @@ public record ChangeSkinPayload(UUID npcUuid, boolean slim, byte[] skin) impleme
     }
 
     @Override
-    public CustomPayload.Id<? extends CustomPayload> getId() {
-        return ID;
+    public PacketType<ChangeSkinPayload> getType() {
+        return TYPE;
     }
 
-    public void handlePacket(ServerPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof ServerWorld world)) return;
+    public void handlePacket(ServerPlayerEntity player, PacketSender responseSender) {
+        ServerWorld world = player.getServerWorld();
         if (!(world.getEntity(this.npcUuid) instanceof NPCEntity entity)) return;
         if (!isValidSkin(skin)) return;
 

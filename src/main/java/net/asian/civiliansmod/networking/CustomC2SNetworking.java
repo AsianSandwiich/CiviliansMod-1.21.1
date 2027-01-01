@@ -8,15 +8,15 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 public class CustomC2SNetworking {
 
     static {
-        ServerPlayNetworking.registerGlobalReceiver(NPCDataPayload.ID, NPCDataPayload::handlePacket);
-        ServerPlayNetworking.registerGlobalReceiver(AddDialoguePayload.ID, AddDialoguePayload::handlePacket);
-        ServerPlayNetworking.registerGlobalReceiver(EditDialoguePayload.ID, EditDialoguePayload::handlePacket);
-        ServerPlayNetworking.registerGlobalReceiver(RemoveDialoguePayload.ID, RemoveDialoguePayload::handlePacket);
-        ServerPlayNetworking.registerGlobalReceiver(DeleteSelectedDialoguesPayload.ID, DeleteSelectedDialoguesPayload::handlePacket);
-        ServerPlayNetworking.registerGlobalReceiver(ChangeSkinPayload.ID, ChangeSkinPayload::handlePacket);
-        ServerPlayNetworking.registerGlobalReceiver(PlayerLanguagePayload.ID, PlayerLanguagePayload::handlePacket);
-        ServerPlayNetworking.registerGlobalReceiver(ClientDialogueSyncPayload.ID, ClientDialogueSyncPayload::handlePacket);
-        ServerPlayNetworking.registerGlobalReceiver(ChangeBaseSkinPayload.ID, ChangeBaseSkinPayload::handlePacket);
+        ServerPlayNetworking.registerGlobalReceiver(NPCDataPayload.TYPE, NPCDataPayload::handlePacket);
+        ServerPlayNetworking.registerGlobalReceiver(AddDialoguePayload.TYPE, AddDialoguePayload::handlePacket);
+        ServerPlayNetworking.registerGlobalReceiver(EditDialoguePayload.TYPE, EditDialoguePayload::handlePacket);
+        ServerPlayNetworking.registerGlobalReceiver(RemoveDialoguePayload.TYPE, RemoveDialoguePayload::handlePacket);
+        ServerPlayNetworking.registerGlobalReceiver(DeleteSelectedDialoguesPayload.TYPE, DeleteSelectedDialoguesPayload::handlePacket);
+        ServerPlayNetworking.registerGlobalReceiver(ChangeSkinPayload.TYPE, ChangeSkinPayload::handlePacket);
+        ServerPlayNetworking.registerGlobalReceiver(PlayerLanguagePayload.TYPE, PlayerLanguagePayload::handlePacket);
+        ServerPlayNetworking.registerGlobalReceiver(ClientDialogueSyncPayload.TYPE, ClientDialogueSyncPayload::handlePacket);
+        ServerPlayNetworking.registerGlobalReceiver(ChangeBaseSkinPayload.TYPE, ChangeBaseSkinPayload::handlePacket);
     }
     public static void intialize() {
     }

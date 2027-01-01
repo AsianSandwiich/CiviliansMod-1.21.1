@@ -8,10 +8,10 @@ import net.minecraft.util.Identifier;
 
 public class OpenWidget extends ButtonWidget {
     int baseY;
-    final Identifier OPEN = Identifier.of(CiviliansMod.MOD_ID, "textures/gui/open_arrow.png");
-    final Identifier OPEN_HOVERED = Identifier.of(CiviliansMod.MOD_ID, "textures/gui/open_arrow_hover.png");
-    final Identifier CLOSE = Identifier.of(CiviliansMod.MOD_ID, "textures/gui/close_arrow.png");
-    final Identifier CLOSE_HOVERED = Identifier.of(CiviliansMod.MOD_ID, "textures/gui/close_arrow_hover.png");
+    final Identifier OPEN = new Identifier(CiviliansMod.MOD_ID, "textures/gui/open_arrow.png");
+    final Identifier OPEN_HOVERED = new Identifier(CiviliansMod.MOD_ID, "textures/gui/open_arrow_hover.png");
+    final Identifier CLOSE = new Identifier(CiviliansMod.MOD_ID, "textures/gui/close_arrow.png");
+    final Identifier CLOSE_HOVERED = new Identifier(CiviliansMod.MOD_ID, "textures/gui/close_arrow_hover.png");
     ChatReasonEntryScrollContainer scrollWidget;
 
     protected OpenWidget(int x, int y, int width, int height, ChatReasonEntryScrollContainer scrollWidget, PressAction onPress) {
@@ -21,7 +21,7 @@ public class OpenWidget extends ButtonWidget {
     }
 
     @Override
-    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
         this.baseY = this.getY();
         if(!scrollWidget.open)
             this.setY(baseY + 1);

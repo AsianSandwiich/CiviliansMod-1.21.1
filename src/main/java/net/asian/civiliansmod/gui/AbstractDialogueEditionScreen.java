@@ -44,11 +44,11 @@ public class AbstractDialogueEditionScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderBackground(DrawContext context) {
         int x = width / 2;
         int y = height / 2;
-        super.renderBackground(context, mouseX, mouseY, delta);
-        context.drawTexture(Identifier.of(CiviliansMod.MOD_ID, "textures/gui/edit_dialogue_screen.png"), x - 150, y - 35, 0, 0, 300, 70, 300, 70);
+        super.renderBackground(context);
+        context.drawTexture(new Identifier(CiviliansMod.MOD_ID, "textures/gui/edit_dialogue_screen.png"), x - 150, y - 35, 0, 0, 300, 70, 300, 70);
     }
 
     @Override
@@ -64,6 +64,7 @@ public class AbstractDialogueEditionScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        renderBackground(context);
         super.render(context, mouseX, mouseY, delta);
     }
 }

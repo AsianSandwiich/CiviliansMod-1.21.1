@@ -3,31 +3,36 @@ package net.asian.civiliansmod.networking.payload.npc.skin;
 import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.util.NPCUtil;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.util.Identifier;
 
-public record SyncSkinPayload(int npcId, int id) implements CustomPayload {
-    public static final CustomPayload.Id<SyncSkinPayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "sync_skin_payload"));
+public record SyncSkinPayload(int npcId, int id) implements FabricPacket {
+    public static final PacketType<SyncSkinPayload> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "sync_skin_payload"), SyncSkinPayload::read);
 
-    public static final PacketCodec<RegistryByteBuf, SyncSkinPayload> CODEC = PacketCodec.tuple(
-            PacketCodecs.INTEGER, SyncSkinPayload::npcId,
-            PacketCodecs.INTEGER, SyncSkinPayload::id,
-            SyncSkinPayload::new
-    );
-
-    @Override
-    public CustomPayload.Id<? extends CustomPayload> getId() {
-        return ID;
+    private static SyncSkinPayload read(PacketByteBuf buf) {
+        return new SyncSkinPayload(buf.readInt(), buf.readInt());
     }
 
-    public void handlePacket(ClientPlayNetworking.Context context) {
-        ClientWorld clientWorld = context.player().clientWorld;
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeInt(npcId);
+        buf.writeInt(id);
+    }
+
+    @Override
+    public PacketType<SyncSkinPayload> getType() {
+        return TYPE;
+    }
+
+    public void handlePacket(ClientPlayerEntity player, PacketSender responseSender) {
+        ClientWorld clientWorld = (ClientWorld) player.getWorld();
         Entity entityById = clientWorld.getEntityById(this.npcId);
 
         if (entityById == null) {

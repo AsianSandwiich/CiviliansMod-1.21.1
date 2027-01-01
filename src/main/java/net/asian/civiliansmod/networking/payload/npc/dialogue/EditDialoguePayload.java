@@ -3,61 +3,64 @@ package net.asian.civiliansmod.networking.payload.npc.dialogue;
 import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.NPCEntity;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.Uuids;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 public record EditDialoguePayload(UUID npcUuid, String language, String chatReason, int index,
-                                  String newDialogue, boolean customMode) implements CustomPayload {
-    public static final CustomPayload.Id<EditDialoguePayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "npc_dialogue_edit"));
+                                  String newDialogue, boolean customMode, String previousDialogue) implements FabricPacket {
+    public static final PacketType<EditDialoguePayload> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "npc_dialogue_edit"), EditDialoguePayload::read);
 
-    public static final PacketCodec<RegistryByteBuf, EditDialoguePayload> CODEC = PacketCodec.tuple(
-            Uuids.PACKET_CODEC, EditDialoguePayload::npcUuid,
-            PacketCodecs.STRING, EditDialoguePayload::language,
-            PacketCodecs.STRING, EditDialoguePayload::chatReason,
-            PacketCodecs.INTEGER, EditDialoguePayload::index,
-            PacketCodecs.STRING, EditDialoguePayload::newDialogue,
-            PacketCodecs.BOOL, EditDialoguePayload::customMode,
-            EditDialoguePayload::new
-    );
-
-    @Override
-    public Id<? extends CustomPayload> getId() {
-        return ID;
+    private static EditDialoguePayload read(PacketByteBuf buf) {
+        return new EditDialoguePayload(buf.readUuid(), buf.readString(), buf.readString(),
+                buf.readInt(), buf.readString(), buf.readBoolean(), buf.readableBytes() > 0 ? buf.readString() : null);
     }
 
-    public void handlePacket(ServerPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof ServerWorld world)) return;
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeUuid(npcUuid);
+        buf.writeString(language);
+        buf.writeString(chatReason);
+        buf.writeInt(index);
+        buf.writeString(newDialogue);
+        buf.writeBoolean(customMode);
+        if (previousDialogue != null) buf.writeString(previousDialogue);
+    }
+
+    @Override
+    public PacketType<EditDialoguePayload> getType() {
+        return TYPE;
+    }
+
+    public void handlePacket(ServerPlayerEntity player, PacketSender responseSender) {
+        ServerWorld world = player.getServerWorld();
         if (!(world.getEntity(this.npcUuid) instanceof NPCEntity entity)) return;
 
-        String lang = this.language;
-        NpcChat.ChatReason reason = NpcChat.ChatReason.valueOf(chatReason);
-        if (customMode) {
-            List<String> list = entity.getChatManager()
-                    .getCustomDialogues()
-                    .computeIfAbsent(reason, r -> new ArrayList<>());
-            while (list.size() <= index) {
-                list.add("...");
-            }
-            list.set(index, newDialogue);
-        } else {
-            List<String> list = entity.getChatManager().getTranslatedDialogues(lang)
-                    .computeIfAbsent(reason, key -> new ArrayList<>());
-
-            while (list.size() <= index) {
-                list.add("...");
-            }
-            list.set(index, newDialogue);
+        NpcChat.ChatReason reason;
+        try {
+            reason = NpcChat.ChatReason.valueOf(chatReason);
+        } catch (IllegalArgumentException e) {
+            CiviliansMod.LOGGER.warn("[CiviliansMod] Unknown ChatReason '{}'", chatReason);
+            return;
         }
 
-        entity.getChatManager().markDialoguesDirty(context.player().getUuid());
+        var chat = entity.getChatManager();
+        List<String> lines = customMode ? chat.getCustomDialogues().get(reason)
+                : chat.getTranslatedDialogues(language).get(reason);
+        if (lines == null || index < 0 || index >= lines.size()
+                || (previousDialogue != null && !previousDialogue.equals(lines.get(index)))) {
+            chat.syncDialoguesTo(player);
+            return;
+        }
+
+        lines.set(index, newDialogue);
+        chat.markDialoguesDirty();
     }
 }

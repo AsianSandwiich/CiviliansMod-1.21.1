@@ -1,5 +1,6 @@
 package net.asian.civiliansmod.entity;
 
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.asian.civiliansmod.chat.NpcChat;
@@ -13,15 +14,15 @@ class Dialogue {
     public static record Dialogues(Map<String, LanguageDialogue> dialogues) {
 
         // compat with old dialogue and new dialogues typo
-        public static final Codec<Dialogues> CODEC = Codec.withAlternative(
+        public static final Codec<Dialogues> CODEC = Codec.either(
                 // new typo
-                RecordCodecBuilder.create(instance -> instance.group(Codec.unboundedMap(Codec.STRING, LanguageDialogue.CODEC)
+                RecordCodecBuilder.<Dialogues>create(instance -> instance.group(Codec.unboundedMap(Codec.STRING, LanguageDialogue.CODEC)
                                 .fieldOf("dialogues").forGetter(Dialogues::dialogues)).apply(instance, Dialogues::new)),
 
                 // old typo
-                RecordCodecBuilder.create(instance -> instance.group(Codec.unboundedMap(Codec.STRING, LanguageDialogue.CODEC)
+                RecordCodecBuilder.<Dialogues>create(instance -> instance.group(Codec.unboundedMap(Codec.STRING, LanguageDialogue.CODEC)
                                 .fieldOf("dialogue").forGetter(Dialogues::dialogues)).apply(instance, Dialogues::new))
-        );
+        ).xmap(value -> value.map(current -> current, legacy -> legacy), Either::left);
 
         public static Dialogues fromMap(Map<String, Map<NpcChat.ChatReason, List<String>>> input) {
             Map<String, LanguageDialogue> langMap = new HashMap<>();
@@ -33,15 +34,15 @@ class Dialogue {
     public static record LanguageDialogue(Map<NpcChat.ChatReason, ChatReasonDialogue> languageDialogue) {
 
         // compat with old dialogue and new dialogues typo
-        public static final Codec<LanguageDialogue> CODEC = Codec.withAlternative(
+        public static final Codec<LanguageDialogue> CODEC = Codec.either(
                 // new typo
-                RecordCodecBuilder.create(instance -> instance.group(Codec.unboundedMap(NpcChat.ChatReason.CODEC, ChatReasonDialogue.CODEC)
+                RecordCodecBuilder.<LanguageDialogue>create(instance -> instance.group(Codec.unboundedMap(NpcChat.ChatReason.CODEC, ChatReasonDialogue.CODEC)
                                 .fieldOf("language_dialogues").forGetter(LanguageDialogue::languageDialogue)).apply(instance, LanguageDialogue::new)),
 
                 // old typo
-                RecordCodecBuilder.create(instance -> instance.group(Codec.unboundedMap(NpcChat.ChatReason.CODEC, ChatReasonDialogue.CODEC)
+                RecordCodecBuilder.<LanguageDialogue>create(instance -> instance.group(Codec.unboundedMap(NpcChat.ChatReason.CODEC, ChatReasonDialogue.CODEC)
                                 .fieldOf("languague_dialogues").forGetter(LanguageDialogue::languageDialogue)).apply(instance, LanguageDialogue::new))
-        );
+        ).xmap(value -> value.map(current -> current, legacy -> legacy), Either::left);
 
         public static LanguageDialogue fromMap(Map<NpcChat.ChatReason, List<String>> input) {
             Map<NpcChat.ChatReason, ChatReasonDialogue> map = new HashMap<>();

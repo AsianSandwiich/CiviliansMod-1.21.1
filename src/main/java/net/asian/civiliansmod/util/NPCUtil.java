@@ -9,14 +9,12 @@ import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -80,7 +78,7 @@ public class NPCUtil {
     public static SkinIdentifier getNPCTexture(int texture) {
         if (skins.isEmpty()) {
             CiviliansMod.LOGGER.error("Tried to get NPC skin but no skins are loaded!");
-            return new SkinIdentifier(Identifier.of("minecraft", "textures/entity/steve.png"), false, true);
+            return new SkinIdentifier(new Identifier("minecraft", "textures/entity/steve.png"), false, true);
         }
 
         if (texture < 0 || texture >= skins.size()) {
@@ -96,6 +94,9 @@ public class NPCUtil {
      * method to refresh all the npc textures.
      */
     public static void refreshTextures() {
+        var textures = MinecraftClient.getInstance().getTextureManager();
+        images.keySet().forEach(skin -> textures.destroyTexture(skin.id()));
+        images.clear();
         skins.clear();
         registerDefaultSkins();
         registerSlimSkins();
@@ -112,33 +113,29 @@ public class NPCUtil {
      * @param files the {@code Stream<Path>} that represents the files in the directory.
      */
     private static void searchAndConvertSkins(Stream<@NotNull Path> files, boolean slim) {
-        AtomicInteger i = new AtomicInteger();
         files.forEach((file) -> {
-            if (file.getFileName().toString().endsWith(".png")) {
+            if (!file.getFileName().toString().endsWith(".png")) return;
+            try {
+                NativeImage image = NativeImage.read(Files.readAllBytes(file));
+                byte[] skin;
                 try {
-                    InputStream stream = Files.newInputStream(file);
-                    try {
-                        byte[] skin = stream.readAllBytes();
-                        stream.close();
-                        NativeImage image = NativeImage.read(skin);
-                        if (image.getHeight() != 64 || image.getWidth() != 64) {
-                            image.close();
-                            return;
-                        }
-                        String textureName = "custom_skin_" + UUID.randomUUID();
-                        NativeImageBackedTexture dynamicTexture = new NativeImageBackedTexture(image);
-                        Identifier textureId = Identifier.of(CiviliansMod.MOD_ID, textureName);
-                        MinecraftClient.getInstance().getTextureManager().registerTexture(textureId, dynamicTexture);
-                        skins.add(new SkinIdentifier(textureId, slim, true));
-                        images.put(skins.getLast(), skin);
-
-                    } catch (Exception e) {
-                        CiviliansMod.LOGGER.error("Error while converting skin files", e);
+                    if (image.getHeight() != 64 || image.getWidth() != 64) {
+                        image.close();
+                        return;
                     }
-
-                } catch (IOException e) {
-                    CiviliansMod.LOGGER.error("Error while converting skin files", e);
+                    skin = image.getBytes();
+                } catch (IOException | RuntimeException e) {
+                    image.close();
+                    throw e;
                 }
+
+                Identifier textureId = new Identifier(CiviliansMod.MOD_ID, "custom_skin_" + UUID.randomUUID());
+                MinecraftClient.getInstance().getTextureManager().registerTexture(textureId, new NativeImageBackedTexture(image));
+                var identifier = new SkinIdentifier(textureId, slim, true);
+                skins.add(identifier);
+                images.put(identifier, skin);
+            } catch (IOException | RuntimeException e) {
+                CiviliansMod.LOGGER.error("Could not load custom skin {}", file, e);
             }
         });
     }

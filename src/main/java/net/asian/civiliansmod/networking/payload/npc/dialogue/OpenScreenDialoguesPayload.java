@@ -6,25 +6,30 @@ import net.asian.civiliansmod.CiviliansMod;
 import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.gui.CustomChatScreen;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import java.util.*;
 
-public record OpenScreenDialoguesPayload(int npcId, String dialogues) implements CustomPayload {
-    public static final CustomPayload.Id<OpenScreenDialoguesPayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "open_screen_dialogues"));
+public record OpenScreenDialoguesPayload(int npcId, String dialogues) implements FabricPacket {
+    public static final PacketType<OpenScreenDialoguesPayload> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "open_screen_dialogues"), OpenScreenDialoguesPayload::read);
 
-    public static final PacketCodec<RegistryByteBuf, OpenScreenDialoguesPayload> CODEC = PacketCodec.tuple(
-            PacketCodecs.INTEGER, OpenScreenDialoguesPayload::npcId,
-            PacketCodecs.STRING, OpenScreenDialoguesPayload::dialogues,
-            OpenScreenDialoguesPayload::new
-    );
+    private static OpenScreenDialoguesPayload read(PacketByteBuf buf) {
+        return new OpenScreenDialoguesPayload(buf.readInt(), buf.readString());
+    }
+
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeInt(npcId);
+        buf.writeString(dialogues);
+    }
 
     public OpenScreenDialoguesPayload(int npcId, Map<String, Map<NpcChat.ChatReason, List<String>>> dialogues) {
         this(
@@ -34,12 +39,12 @@ public record OpenScreenDialoguesPayload(int npcId, String dialogues) implements
     }
 
     @Override
-    public Id<? extends CustomPayload> getId() {
-        return ID;
+    public PacketType<OpenScreenDialoguesPayload> getType() {
+        return TYPE;
     }
 
-    public void handlePacket(ClientPlayNetworking.Context context) {
-        if (!(context.player().getWorld() instanceof World world)) return;
+    public void handlePacket(ClientPlayerEntity player, PacketSender responseSender) {
+        World world = player.getWorld();
         Entity entity = world.getEntityById(this.npcId);
         if (!(entity instanceof NPCEntity npc)) {
             CiviliansMod.LOGGER.warn("[CiviliansMod] Entity with id {} is not an NPCEntity!", npcId);

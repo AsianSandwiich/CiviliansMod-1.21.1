@@ -1,31 +1,35 @@
 package net.asian.civiliansmod.networking;
 
 import net.asian.civiliansmod.CiviliansMod;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.Uuids;
 
 import java.util.UUID;
 
-public record PlayerLanguagePayload(UUID playerUUID, String language) implements CustomPayload {
-    public static final CustomPayload.Id<PlayerLanguagePayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "player_language"));
+public record PlayerLanguagePayload(UUID playerUUID, String language) implements FabricPacket {
+    public static final PacketType<PlayerLanguagePayload> TYPE = PacketType.create(
+            new Identifier(CiviliansMod.MOD_ID, "player_language"), PlayerLanguagePayload::read);
 
-    public static final PacketCodec<RegistryByteBuf, PlayerLanguagePayload> CODEC = PacketCodec.tuple(
-            Uuids.PACKET_CODEC, PlayerLanguagePayload::playerUUID,
-            PacketCodecs.STRING, PlayerLanguagePayload::language,
-            PlayerLanguagePayload::new
-    );
-
-    @Override
-    public Id<? extends CustomPayload> getId() {
-        return ID;
+    private static PlayerLanguagePayload read(PacketByteBuf buf) {
+        return new PlayerLanguagePayload(buf.readUuid(), buf.readString());
     }
 
-    public void handlePacket(ServerPlayNetworking.Context context) {
-        CiviliansMod.playerLanguages.put(playerUUID, language);
+    @Override
+    public void write(PacketByteBuf buf) {
+        buf.writeUuid(playerUUID);
+        buf.writeString(language);
+    }
+
+    @Override
+    public PacketType<PlayerLanguagePayload> getType() {
+        return TYPE;
+    }
+
+    public void handlePacket(ServerPlayerEntity player, PacketSender responseSender) {
+        CiviliansMod.playerLanguages.put(player.getUuid(), language);
     }
 }

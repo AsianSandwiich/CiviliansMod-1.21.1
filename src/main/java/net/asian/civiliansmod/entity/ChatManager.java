@@ -11,6 +11,7 @@ import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtString;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.util.math.random.Random;
 import org.jetbrains.annotations.NotNull;
@@ -172,37 +173,45 @@ public class ChatManager {
         customDialogues.putAll(map);
     }
 
-    public void markDialoguesDirty(UUID avoid) {
-        if (!(npc.getWorld() instanceof ServerWorld serverWorld)) return;
+    public void markDialoguesDirty() {
+        if (npc.getWorld() instanceof ServerWorld) syncDialoguesTo(PlayerLookup.tracking(npc));
+    }
 
-        for (ServerPlayerEntity player : serverWorld.getPlayers(p -> avoid == null || !p.getUuid().equals(avoid))) {
-            try {
-                ServerPlayNetworking.send(player, new DialogueSyncPayload(npc.getId(), dialogues, customDialogues));
-            } catch (IOException e) {
-                CiviliansMod.LOGGER.error("[CiviliansMod] Failed to sync dialogues to player {}", player.getGameProfile().getName(), e);
-            }
+    public void syncDialoguesTo(ServerPlayerEntity player) {
+        syncDialoguesTo(List.of(player));
+    }
+
+    private void syncDialoguesTo(Collection<ServerPlayerEntity> players) {
+        var recipients = players.stream().filter(player -> ServerPlayNetworking.canSend(player, DialogueSyncPayload.TYPE)).toList();
+        if (recipients.isEmpty()) return;
+
+        try {
+            var payload = new DialogueSyncPayload(npc.getId(), dialogues, customDialogues);
+            recipients.forEach(player -> ServerPlayNetworking.send(player, payload));
+        } catch (IOException e) {
+            CiviliansMod.LOGGER.error("[CiviliansMod] Failed to sync dialogues for NPC {}", npc.getUuid(), e);
         }
     }
 
     public void updateDialoguesForLanguage(String language, Map<NpcChat.ChatReason, List<String>> newDialogues) {
         this.dialogues.put(language, new HashMap<>(newDialogues));
-        markDialoguesDirty(null);
+        markDialoguesDirty();
     }
 
     public void updateDialogueForLanguageAndReason(String language, NpcChat.ChatReason reason, List<String> messages) {
         this.dialogues.computeIfAbsent(language, k -> new EnumMap<>(NpcChat.ChatReason.class))
                 .put(reason, new ArrayList<>(messages));
-        markDialoguesDirty(null);
+        markDialoguesDirty();
     }
 
     public void addLanguage(String language, Map<NpcChat.ChatReason, List<String>> dialogues) {
         this.dialogues.put(language, new HashMap<>(dialogues));
-        markDialoguesDirty(null);
+        markDialoguesDirty();
     }
 
     public void removeLanguage(String language) {
         this.dialogues.remove(language);
-        markDialoguesDirty(null);
+        markDialoguesDirty();
     }
 
     public Set<String> getAvailableLanguages() {
@@ -216,7 +225,7 @@ public class ChatManager {
     public void setLanguageMap(Map<String, Map<NpcChat.ChatReason, List<String>>> newLanguageMap) {
         this.dialogues.clear();
         this.dialogues.putAll(newLanguageMap);
-        markDialoguesDirty(null);
+        markDialoguesDirty();
     }
 
     public static @NotNull BiConsumer<String, Map<NpcChat.ChatReason, List<String>>> getManageCompoundSave(NbtCompound mainCompound) {

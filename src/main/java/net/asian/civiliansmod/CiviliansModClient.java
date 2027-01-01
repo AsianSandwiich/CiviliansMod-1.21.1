@@ -13,19 +13,18 @@ import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.asian.civiliansmod.renderer.NPCRenderer;
 import net.asian.civiliansmod.model.NPCModel;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.network.PacketByteBuf;
 import net.minecraft.util.Identifier;
 
 public class CiviliansModClient implements ClientModInitializer {
 
 
     public static final EntityModelLayer WIDE_ENTITY_MODEL_LAYER =
-            new EntityModelLayer(Identifier.of("civiliansmod", "npc_default"), "main");
+            new EntityModelLayer(new Identifier("civiliansmod", "npc_default"), "main");
 
     public static final EntityModelLayer SLIM_ENTITY_MODEL_LAYER =
-            new EntityModelLayer(Identifier.of("civiliansmod", "npc_slim"), "main");
+            new EntityModelLayer(new Identifier("civiliansmod", "npc_slim"), "main");
 
     @Override
     public void onInitializeClient() {
@@ -52,9 +51,9 @@ public class CiviliansModClient implements ClientModInitializer {
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             String lang = client.getLanguageManager().getLanguage();
-            PacketByteBuf buf = PacketByteBufs.create();
-            buf.writeString(lang);
-            sender.sendPacket(new PlayerLanguagePayload(client.player.getUuid(), lang));
+            if (ClientPlayNetworking.canSend(PlayerLanguagePayload.TYPE)) {
+                sender.sendPacket(new PlayerLanguagePayload(client.player.getUuid(), lang));
+            }
         });
         CiviliansMod.LOGGER.info("[CiviliansMod] Model layers registered!");
     }
