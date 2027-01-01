@@ -1,6 +1,7 @@
 package net.asian.civiliansmod.gui;
 
 import net.asian.civiliansmod.entity.NPCEntity;
+import net.asian.civiliansmod.util.SkinIdentifier;
 import net.asian.civiliansmod.networking.payload.npc.skin.ChangeBaseSkinPayload;
 import net.asian.civiliansmod.networking.payload.npc.skin.ChangeSkinPayload;
 import net.asian.civiliansmod.networking.NPCDataPayload;
@@ -8,31 +9,32 @@ import net.asian.civiliansmod.util.NPCUtil;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.client.gui.widget.SliderWidget;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.RotationAxis;
 import net.minecraft.world.World;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.PathAwareEntity;
-import net.minecraft.entity.Entity;
-import net.asian.civiliansmod.custom_skins.SkinFolderManager;
-
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 
 public abstract class AbstractNPCScreen extends AbstractConfigScreen {
     private final NPCEntity npc;
+    private SliderWidget wanderSlider;
+    private boolean battleBuddy;
+    private int wanderRadius;
 
     // Layout constants
     private static final int ENTITY_PREVIEW_SIZE = 25; // Downscaled preview
     private static final int ENTITY_SPACING = 58;     // Adjusted spacing
     private static final int COLUMN_WIDTH = 130;
-    private int defaultSkin;
+    private final int defaultSkin;
     private int selectedVariant; // No variant is selected by default
     private int selectedVariantIndex = -1; // No variant is selected by default
     private int scrollOffset = 0;  // Current scroll offset
@@ -43,13 +45,18 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
     private final int originalVariant;
     private int scrollbarGrabOffset = 0;
     private TextFieldWidget nameInputField;
-    private ButtonWidget upslimButton;
-    private ButtonWidget updefaultButton;
+    private ButtonWidget battleBuddyButton;
+    private float smoothHeadYaw = 0.0F;
+    private float smoothPitch = 0.0F;
+    private NPCEntity previewCenter;
 
     /**
      * used to know if the variant should be saved.
      */
     boolean save = false;
+
+    boolean follow;
+    boolean stay;
 
     int startVariantIndex = 0;
 
@@ -67,16 +74,10 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
         toRender = getSkinsToRender();
         this.originalVariant = NPCUtil.getSkins().indexOf(npc.getSkinManager().getIdSkin()); // Save the current variant to initialize the preview
         this.defaultSkin = defaultSkin;
-    }
-
-    public AbstractNPCScreen(NPCEntity npc, int selected, int defaultSkin, int selectedVariantIndex) {
-        super(npc, Text.literal("Change NPC Variant"));
-        this.npc = npc;
-        this.selectedVariant = selected;
-        toRender = getSkinsToRender();
-        this.selectedVariantIndex = selectedVariantIndex;
-        this.originalVariant = NPCUtil.getSkins().indexOf(npc.getSkinManager().getIdSkin()); // Save the current variant to initialize the preview
-        this.defaultSkin = defaultSkin;
+        this.follow = npc.isFollowing();
+        this.stay = npc.isPaused();
+        this.battleBuddy = npc.isBattleBuddy();
+        this.wanderRadius = Math.round(npc.getWanderRadius());
     }
 
     protected abstract List<Integer> getSkinsToRender();
@@ -104,9 +105,18 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
         // Scroll bar total height based on the container
         int scrollBarTotalHeight = containerHeight - 55; // Leave padding inside the container
 
-        // Scroll bar handle height and vertical position calculation
+
         this.scrollbarHeight = 15;
         this.scrollbarY = containerY + 40 + (int) ((float) this.scrollOffset / this.maxScrollOffset * (scrollBarTotalHeight - this.scrollbarHeight));
+    }
+
+    protected int customizerLeft() {
+        return (width - 256) / 2;
+    }
+
+    @Override
+    protected int panelCenterX() {
+        return customizerLeft() + 128;
     }
 
     private void drawMainContainer(DrawContext context) {
@@ -118,28 +128,40 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
         int containerHeight = 166; // Height of 'gui.png'
 
         // Calculate the position to center the container on the screen
-        int containerX = (this.width - containerWidth) / 2;
+        int containerX = customizerLeft();
         int containerY = (this.height - containerHeight) / 2;
 
         // Draw the container texture (centered)
-        context.drawTexture(guiTexture, containerX, containerY, 0, 0, containerWidth, containerHeight, containerWidth, containerHeight);
+        context.drawTexture(
+                guiTexture,             // Texture Identifier
+                containerX,             // X position
+                containerY,             // Y position
+                0.0F,                      // U coordinate of the texture
+                0.0F,                      // V coordinate of the texture
+                containerWidth,         // Width of the region to draw
+                containerHeight,        // Height of the region to draw
+                containerWidth,         // Width of the texture
+                containerHeight          // Height of the texture
+        );
+    }
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.renderBackground(context, mouseX, mouseY, delta);
+        drawMainContainer(context);
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // Render the default elements
         super.render(context, mouseX, mouseY, delta);
 
-        // Render the custom GUI container (Your GUI background)
-        this.drawMainContainer(context);
-
         // Center text
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("Civilian Customizer"), this.width / 2, 30, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("Civilian Customizer"), panelCenterX(), 30, 0xFFFFFF);
 
         // Render center preview and variants
         renderCenterPreview(context, mouseX, mouseY);
 
-        renderVariants(context, mouseX, mouseY, delta, scrollOffset);
+        renderVariants(context, mouseX, mouseY);
 
         // Render the scroll bar
         renderVanillaScrollBar(context);
@@ -147,36 +169,28 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
         // Render the name input field
         this.nameInputField.render(context, mouseX, mouseY, delta);
 
-        this.upslimButton.visible = this instanceof CustomNPCScreen;
-        this.updefaultButton.visible = this instanceof CustomNPCScreen;
-
-        for (var button : this.children()) {
-            if (button instanceof ButtonWidget) {
-                ((ButtonWidget) button).render(context, mouseX, mouseY, delta);
-            }
-        }
     }
+
+// Update the init() method - add these buttons after the follow button:
 
     @Override
     protected void init() {
         super.init();
-
         int containerWidth = 256;
         int containerHeight = 166;
-        int containerX = (this.width - containerWidth) / 2;
+        int containerX = customizerLeft();
         int containerY = (this.height - containerHeight) / 2;
 
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Wide"),
-                button -> MinecraftClient.getInstance().setScreen(new DefaultNPCScreen(this.npc, this.selectedVariant, defaultSkin, selectedVariantIndex))
+                button -> openSkinTab(new DefaultNPCScreen(this.npc, this.selectedVariant, defaultSkin, selectedVariantIndex, follow, stay))
         ).dimensions(containerX + 82, containerY + 22, 39, 12).build());
 
-        // Add Slim tab button
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Slim"),
-                button -> MinecraftClient.getInstance().setScreen(new SlimNPCScreen(this.npc, this.selectedVariant, defaultSkin, selectedVariantIndex))
+                button -> openSkinTab(new SlimNPCScreen(this.npc, this.selectedVariant, defaultSkin, selectedVariantIndex, follow, stay))
         ).dimensions(containerX + 121, containerY + 22, 40, 12).build());
 
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Custom"),
-                button -> MinecraftClient.getInstance().setScreen(new CustomNPCScreen(this.npc, this.selectedVariant, defaultSkin, selectedVariantIndex))
+                button -> openSkinTab(new CustomNPCScreen(this.npc, this.selectedVariant, defaultSkin, selectedVariantIndex, follow, stay))
         ).dimensions(containerX + 161, containerY + 22, 39, 12).build());
 
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Save"), button -> {
@@ -186,59 +200,96 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
             updateScrollBarDimensions();
         }).dimensions(containerX + 11, containerY + 136, 50, 14).build());
 
-        this.upslimButton = ButtonWidget.builder(Text.literal("↑Slim"), button ->
-                        SkinFolderManager.openFolder(SkinFolderManager.NPCModel.SLIM)) // Pass "slim", not "civiliansmod_skins_slim"
-                .dimensions(containerX + 202, containerY + containerHeight - 37, 49, 20).build();
-        this.addDrawableChild(upslimButton);
-
-        this.updefaultButton = ButtonWidget.builder(Text.literal("↑Wide"), button ->
-                        SkinFolderManager.openFolder(SkinFolderManager.NPCModel.WIDE)) // Pass "default", not "civiliansmod_skins_default"
-                .dimensions(containerX + 202, containerY + containerHeight - 66, 49, 20).build();
-        this.addDrawableChild(updefaultButton);
-
-        String currentName = npc.getCustomName() != null ? npc.getCustomName().getString() : ""; // Use NPC's current name or empty string
+        String currentName = npc.getCustomName() != null ? npc.getCustomName().getString() : "";
         this.nameInputField = new TextFieldWidget(
                 this.textRenderer,
                 containerX + 5, containerY + 22, 62, 14, Text.literal("Enter NPC Name")
         );
 
-
-        ButtonWidget pauseButton = ButtonWidget.builder(Text.literal(npc.isPaused() ? "Stay: On" : "Stay: Off"), button -> {
-                    boolean newState = !npc.isPaused();
-                    npc.setPaused(newState); // Update NPC's paused state
-                    button.setMessage(Text.literal(newState ? "Stay: On" : "Stay: Off")); // Update button text
-                }).dimensions(containerX + 202, containerY + containerHeight - 124, 49, 20) // Adjust position and size
-                .build();
-        this.addDrawableChild(pauseButton); // Add button to the screen
-
+        // Follow button
         ButtonWidget followButton = ButtonWidget.builder(Text.literal(npc.isFollowing() ? "Follow: On" : "Follow: Off"), button -> {
                     boolean newState = !npc.isFollowing();
-                    npc.setFollowing(newState); // Update NPC's follow state
-                    button.setMessage(Text.literal(newState ? "Follow: On" : "Follow: Off")); // Update button text
-                }).dimensions(containerX + 202, containerY + containerHeight - 95, 49, 20) // Adjust position and size
+                    npc.setFollowing(newState);
+                    button.setMessage(Text.literal(newState ? "Follow: On" : "Follow: Off"));
+
+                    updateMovementControls();
+                }).dimensions(containerX + 202, containerY + containerHeight - 95, 49, 20)
                 .build();
+        followButton.active = !npc.isPaused();
+        this.addDrawableChild(followButton);
 
-        this.addDrawableChild(followButton); // Add button to the screen
+        // Stay button
+        ButtonWidget pauseButton = ButtonWidget.builder(Text.literal(npc.isPaused() ? "Stay: On" : "Stay: Off"), button -> {
+                    boolean newState = !npc.isPaused();
+                    npc.setPaused(newState);
+                    followButton.active = !newState;
+                    button.setMessage(Text.literal(newState ? "Stay: On" : "Stay: Off"));
 
-        this.nameInputField.setText(currentName); // Pre-fill the text field with the NPC's current name
-        this.nameInputField.setMaxLength(32); // Limit to 32 characters
+                    updateMovementControls();
+                }).dimensions(containerX + 202, containerY + containerHeight - 124, 49, 20)
+                .build();
+        this.addDrawableChild(pauseButton);
+
+        battleBuddyButton = ButtonWidget.builder(
+                        Text.literal(npc.isBattleBuddy() ? "Battle: On" : "Battle: Off"),
+                        button -> {
+                            boolean newState = !npc.isBattleBuddy();
+                            npc.setBattleBuddy(newState);
+                            updateMovementControls();
+                        }).dimensions(containerX + 202, containerY + containerHeight - 66, 49, 20)
+                .build();
+        this.addDrawableChild(battleBuddyButton);
+
+        // NEW: Wander Scale slider (only visible when Stay and Follow are OFF)
+        this.wanderSlider = new SliderWidget(
+                containerX + 202, containerY + containerHeight - 37, 49, 20,
+                Text.literal("Range: " + this.wanderRadius),
+                (this.wanderRadius - 1.0) / 63.0 // Normalize to 0-1
+        ) {
+            @Override
+            protected void updateMessage() {
+                this.setMessage(Text.literal("Range: " + Math.round(this.value * 63.0 + 1.0)));
+            }
+
+            @Override
+            protected void applyValue() {
+                wanderRadius = (int) Math.round(this.value * 63.0 + 1.0);
+            }
+        };
+
+        updateMovementControls();
+        this.addDrawableChild(this.wanderSlider);
+
+        this.nameInputField.setText(currentName);
+        this.nameInputField.setMaxLength(32);
         this.addSelectableChild(this.nameInputField);
 
-        int totalRows = 22; // Default + Slim = 21 rows for each panel
-        int visibleRows = (this.height - 100) / ENTITY_SPACING; // Rows that fit on screen at once
-
-        // maxScrollOffset is based on rows that are not visible
+        int totalRows = 22;
+        int visibleRows = (this.height - 100) / ENTITY_SPACING;
         this.maxScrollOffset = Math.max(0, (totalRows - visibleRows) * ENTITY_SPACING);
-
-        // Update scroll bar dimensions
         updateScrollBarDimensions();
+    }
+
+    private void updateMovementControls() {
+        battleBuddyButton.active = npc.canEnterBattleMode();
+        battleBuddyButton.visible = npc.isPaused() || npc.isFollowing();
+        battleBuddyButton.setMessage(Text.literal(npc.isBattleBuddy() ? "Battle: On" : "Battle: Off"));
+        wanderSlider.visible = !npc.isPaused() && !npc.isFollowing();
+    }
+
+    private void openSkinTab(AbstractNPCScreen screen) {
+        screen.battleBuddy = battleBuddy;
+        screen.wanderRadius = wanderRadius;
+        MinecraftClient.getInstance().setScreen(screen);
     }
 
     @Override
     public void close() {
         if (MinecraftClient.getInstance().player != null) {
             if (!save) {
-                npc.getSkinManager().setIdSkin(NPCUtil.getNPCTexture(this.defaultSkin));
+                npc.setFollowing(follow);
+                npc.setPaused(stay);
+                npc.setBattleBuddy(battleBuddy);
                 super.close();
                 return;
             }
@@ -246,21 +297,20 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
             NPCDataPayload payload = new NPCDataPayload(
                     npc.getUuid(),
                     nameInputField.getText(),
-                    npc.isPaused(), // Add paused state
-                    npc.isFollowing()
+                    npc.isPaused(),
+                    npc.isFollowing(),
+                    npc.isBattleBuddy(),
+                    wanderRadius
             );
-            ClientPlayNetworking.send(payload); // Send data to the server
+            ClientPlayNetworking.send(payload);
 
-            if (npc.getSkinManager().getIdSkin().custom()) {
-                ChangeSkinPayload payload1 = new ChangeSkinPayload(npc.getUuid(), npc.getSkinManager().getIdSkin().slim(), npc.getSkinManager().getIdSkin());
-                ClientPlayNetworking.send(payload1); // Send data to the server
-            } else {
-                if (selectedVariantIndex == -1) {
-                    super.close();
-                    return;
+            if (selectedVariantIndex >= 0) {
+                SkinIdentifier selectedSkin = NPCUtil.getNPCTexture(selectedVariantIndex);
+                if (selectedSkin.custom()) {
+                    ClientPlayNetworking.send(new ChangeSkinPayload(npc.getUuid(), selectedSkin.slim(), selectedSkin));
+                } else {
+                    ClientPlayNetworking.send(new ChangeBaseSkinPayload(npc.getUuid(), selectedVariantIndex));
                 }
-                ChangeBaseSkinPayload payload1 = new ChangeBaseSkinPayload(npc.getUuid(), selectedVariantIndex);
-                ClientPlayNetworking.send(payload1);
             }
         }
 
@@ -270,7 +320,7 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
     private void renderVanillaScrollBar(DrawContext context) {
         int containerWidth = 256;
         int containerHeight = 166;
-        int containerX = (this.width - containerWidth) / 2;
+        int containerX = customizerLeft();
         int containerY = (this.height - containerHeight) / 2;
 
         int scrollBarX = containerX + 70; // Positioned near the right edge of the container
@@ -286,7 +336,7 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         // Container dimensions
         int containerWidth = 256;
-        int containerX = (this.width - containerWidth) / 2;
+        int containerX = customizerLeft();
 
         // Scroll bar position
         int scrollBarX = containerX + 70; // Match `renderVanillaScrollBar`
@@ -300,124 +350,87 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
             this.scrollbarGrabOffset = (int) (mouseY - this.scrollbarY);
             return true;
         }
-        if (button == 0) { // Left mouse button
-            int panelX = /*(3 * containerX / 4)*/  (containerX + 83);
-
-            // Detect which variant is clicked based on the selected tab
-            int clickedVariant = detectClickedVariant(mouseX, mouseY, panelX);
-
-            if (clickedVariant != -1) {
-                this.selectedVariant = clickedVariant;
-                if (clickedVariant < toRender.size())
-                    this.selectedVariantIndex = toRender.get(clickedVariant);
-                this.npc.getSkinManager().setIdSkin(NPCUtil.getNPCTexture(selectedVariantIndex)); // Update NPC variant immediately
-
-                if (!NPCUtil.getNPCTexture(clickedVariant).custom())
-                    this.npc.getSkinManager().setBaseVariant(selectedVariantIndex);
-
-                npc.writeCustomDataToNbt(npc.writeNbt(new NbtCompound())); // Save changes to ensure they persist
+        if (button == 0) {
+            int end = Math.min(toRender.size(), startVariantIndex + 6);
+            for (int index = startVariantIndex; index < end; index++) {
+                if (isOverVariant(mouseX, mouseY, variantX(index), variantY(index))) {
+                    selectedVariant = index;
+                    selectedVariantIndex = toRender.get(index);
+                    return true;
+                }
             }
         }
-
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-
-    private int detectClickedVariant(double mouseX, double mouseY, int panelX/*, boolean isDefaultTab*/) {
-        int containerHeight = 166;
-        int containerY = (this.height - containerHeight) / 2;
-        int startY = containerY + 39; // Matches where variants start rendering
-
-        // Column setup
-        int columnWidth = (COLUMN_WIDTH / 3) - 5; // Adjusted for columns in renderVariants
-        int columnOffset = 1;
-
-        // Strict container boundaries
-        if (mouseY < containerY || mouseY > containerY + containerHeight) {
-            return -1; // Mouse click is entirely outside the vertical container area
-        }
-
-
-        /// In the case where the number of skins to diplay is less than the number that the box can contain.
-        /// To avoid any issue, we introduce a minIndex
-        int minIndex = Math.min(toRender.size() - this.startVariantIndex, 9);
-
-        // Loop through all rendered variants
-        for (int i = 0; i <= minIndex; i++) {
-            // Current variant's row and column
-            int rowIndex = (i) / 3; // Determine row
-            int columnIndex = (i) % 3; // Determine column
-
-
-            // Variant's calculated position
-            int xPosition = panelX + columnIndex * (columnWidth + columnOffset) /*+ xRightOffset*/;
-            int yPosition = startY + rowIndex * ENTITY_SPACING /*- scrollOffset*/;
-
-            // Extra check: Skip rows rendered above the visible container
-            if (yPosition < containerY || yPosition + ENTITY_SPACING > containerY + containerHeight) {
-                continue; // Skip variants not actually visible
-            }
-
-            // Check if the mouse position falls within the variant's hover box
-            if (mouseX >= xPosition && mouseX <= xPosition + columnWidth &&
-                    mouseY >= yPosition && mouseY <= yPosition + ENTITY_SPACING) {
-                return this.startVariantIndex + i; // Return the clicked variant index
-            }
-        }
-
-        return -1;
+    private int variantX(int index) {
+        int column = (index - startVariantIndex) % 3;
+        return customizerLeft() + 77 + column * (COLUMN_WIDTH / 3 - 4);
     }
 
+    private int variantY(int index) {
+        int row = (index - startVariantIndex) / 3;
+        return (height - 166) / 2 + 61 + row * ENTITY_SPACING;
+    }
+
+    private boolean isOverVariant(double mouseX, double mouseY, int x, int y) {
+        int left = x + 5;
+        int top = y - 24;
+        return mouseX >= left && mouseX < left + 39
+                && mouseY >= top && mouseY < top + ENTITY_SPACING;
+    }
 
     private void renderCenterPreview(DrawContext context, int mouseX, int mouseY) {
+        if (previewCenter == null) {
+            previewCenter = createBaseCenterPreviewNPC();
+        }
+        NPCEntity previewNPC = previewCenter;
+
         // Determine which skin/variant to preview
         int variantToRender = (selectedVariantIndex == -1) ? originalVariant : selectedVariantIndex;
-
-        // Create the preview NPC entity with the selected skin/variant
-        //TODO fix
-
-        NPCEntity previewNPC;
-        if (originalVariant == -1) {
-            previewNPC = createBaseCenterPreviewNPC();
-        } else {
-            previewNPC = createCenterPreviewNPC(variantToRender);
+        if (variantToRender >= 0) {
+            previewNPC.getSkinManager().setIdSkin(NPCUtil.getNPCTexture(variantToRender));
         }
+
+        //Disable AI and Silent
+        previewNPC.setAiDisabled(true);
+        previewNPC.setSilent(true);
 
         // GUI size and position
         int guiWidth = 256;
         int guiHeight = 166;
-        int guiX = (this.width - guiWidth) / 2;
+        int guiX = customizerLeft();
         int guiY = (this.height - guiHeight) / 2;
 
-        // Adjust preview position to be "middle-left" within the GUI
-        int previewX = guiX + 36; // Position inside the GUI on the left side
-        int previewY = guiY + (guiHeight / 2) + 35; // Center vertically with slight downward offset
+        //center preview position
+        int previewX = guiX + 36;
+        int previewY = guiY + (guiHeight / 2) + 34;
 
         // Calculate head rotation to follow the mouse
-        float deltaX = (float) (previewX - mouseX); // Invert the direction of movement on the X-axis
-        float deltaY = (mouseY - previewY) + 50.0F;
+        float deltaX = (float) (mouseX - previewX);
+        float deltaY = (float) (mouseY - previewY);
 
         // Set head yaw (horizontal rotation) and pitch (vertical rotation) for more subtle movements
-        float sensitivityFactor = 2.5F; // Higher value means more subtle movements
-        float headYaw = ((float) Math.atan2(deltaX, 50.0) * (180F / (float) Math.PI)) / sensitivityFactor;
-        float pitch = ((float) Math.atan2(deltaY, 50.0) * (180F / (float) Math.PI)) / sensitivityFactor;
+        float sensitivityFactor = 2.0F; // Higher value means more subtle movements
+        float targetHeadYaw = (-(float) Math.atan2(deltaX, 50.0) * (180F / (float) Math.PI)) / sensitivityFactor;
+        float targetPitch = ((float) Math.atan2(deltaY, 50.0) * (180F / (float) Math.PI)) / sensitivityFactor;
 
         // Clamp the pitch to prevent extreme angles (e.g., head flipping)
-        pitch = Math.max(-30.0F, Math.min(30.0F, pitch)); // Limit pitch to -30 to +30 degrees
+        targetHeadYaw = Math.max(-35.0F, Math.min(35.0F, targetHeadYaw));
+        targetPitch = Math.max(-30.0F, Math.min(30.0F, targetPitch));
 
-        // Adjust body yaw to move less than the head
-        float bodyYaw = headYaw / 1.2F; // Less movement than the head
+        smoothHeadYaw += (targetHeadYaw - smoothHeadYaw) * 0.15F;
+        smoothPitch += (targetPitch - smoothPitch) * 0.15F;
 
-        // Update the NPC entity's rotation attributes
-        previewNPC.setHeadYaw(headYaw); // Adjust headYaw for smoother turning behavior
-        previewNPC.setPitch(pitch);     // Vertical up-down movement adjustments
+        float bodyYaw = smoothHeadYaw * 0.1F;
 
-        // Update body yaw (and previous yaw) directly for rendering
-        previewNPC.bodyYaw = bodyYaw;         // Set the current body yaw
-        previewNPC.prevBodyYaw = bodyYaw;     // Synchronize previous yaw for smooth animation
+        previewNPC.setYaw(bodyYaw);
+        previewNPC.bodyYaw = bodyYaw;
+        previewNPC.setHeadYaw(smoothHeadYaw);
+        previewNPC.setPitch(smoothPitch);
 
         // Render the entity
-        renderEntity(context.getMatrices(), previewX, previewY, 35, previewNPC, 180.0F);
+        renderEntity(context, previewX, previewY, 35, previewNPC);
     }
 
     @Override
@@ -464,39 +477,25 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
     }
 
 
-    private void renderVariants(DrawContext context, int mouseX, int mouseY, float ignoredDelta, int scrollOffset) {
-        int containerWidth = 256;
-        int containerHeight = 166;
-        int containerX = (this.width - containerWidth) / 2;
-        int containerY = (this.height - containerHeight) / 2;
-
-        // Initial Y position relative to the container
-        int startY = containerY + 61;
-        int panelX = containerX + 77; // Position Default tab models within the container
-
-        // Adjust spacing for columns for better alignment
-        int columnWidth = (COLUMN_WIDTH / 3) - 10; // Reduced width to bring columns closer
-        int columnOffset = 6; // Fine-tune additional space between columns
-
-        int minIndex = Math.min(toRender.size() - this.startVariantIndex, 6);
-        for (int i = startVariantIndex; i < this.startVariantIndex + minIndex; i++) {
-            // Compute the row and column positions for each variant
-            int rowIndex = (i - startVariantIndex) / 3; // Divide into groups of 3 per row
-            int columnIndex = (i - startVariantIndex) % 3; // Determine which column the model is in
-            int xPosition = panelX + columnIndex * (columnWidth + columnOffset); // Adjust horizontal position
-            int yPosition = startY + rowIndex * ENTITY_SPACING; // Adjust vertical position
-            // Render the model for the current variant
-            renderVariantPreview(context, xPosition, yPosition, i, mouseX, mouseY);
+    private void renderVariants(DrawContext context, int mouseX, int mouseY) {
+        int end = Math.min(toRender.size(), startVariantIndex + 6);
+        for (int index = startVariantIndex; index < end; index++) {
+            renderVariantPreview(context, variantX(index), variantY(index), index, mouseX, mouseY);
         }
     }
 
     private void renderVariantPreview(DrawContext context, int x, int y, int variantIndex, int mouseX, int mouseY) {
         NPCEntity previewNPC = createPreviewNPC(variantIndex);
 
+        previewNPC.setHeadYaw(0.0F);
+        previewNPC.setYaw(0.0F);
+        previewNPC.bodyYaw = 0.0F;
+        previewNPC.setPitch(0.0F);
+
         // Container dimensions
         int containerWidth = 256;
         int containerHeight = 166;
-        int containerX = (this.width - containerWidth) / 2;
+        int containerX = customizerLeft();
         int containerY = (this.height - containerHeight) / 2;
 
         // Clip rendering to the container bounds
@@ -516,10 +515,9 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
             return; // Skip rendering if out of bounds vertically
 
         // Render the entity preview
-        renderEntity(context.getMatrices(), x + ENTITY_PREVIEW_SIZE, y + (ENTITY_SPACING / 2), ENTITY_PREVIEW_SIZE, previewNPC, 145.0F);
+        renderEntity(context, x + ENTITY_PREVIEW_SIZE, y + (ENTITY_SPACING / 2), ENTITY_PREVIEW_SIZE, previewNPC);
         // Check if the mouse is hovering over this variant
-        if (mouseX >= adjustedX && mouseX <= adjustedX + entityWidth
-                && mouseY >= adjustedY && mouseY <= adjustedY + entityHeight) {
+        if (isOverVariant(mouseX, mouseY, x, y)) {
             // Draw a white rectangle outline around the entity preview by filling in each edge
             int outlineThickness = 2; // Thickness of the outline
 
@@ -593,36 +591,40 @@ public abstract class AbstractNPCScreen extends AbstractConfigScreen {
         return previewNPC;
     }
 
-    private void renderEntity(MatrixStack matrices, int x, int y, int scale, Entity entity, float rotation) {
-        EntityRenderDispatcher dispatcher = MinecraftClient.getInstance().getEntityRenderDispatcher();
+    private void renderEntity(DrawContext context, int x, int y, int scale, LivingEntity preview) {
+        preview.prevBodyYaw = preview.bodyYaw;
+        preview.prevHeadYaw = preview.headYaw;
+        preview.prevPitch = preview.getPitch();
 
-        matrices.push();
-
-        // Translate into GUI space (position the entity)
-        matrices.translate(x, y, 50.0); // Depth is 50.0 to prevent clipping issues in GUI
-
-        // Scale the entity down (so it fits the GUI)
-        matrices.scale(scale, -scale, scale); // Note the negative Y scale to fix upside-down rendering
-
-        // Rotate to face the player, add custom rotation
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0F + rotation));
-
-        // Render the entity with maximum brightness (to avoid dim lighting)
-        int lightOverride = 15728880; // Max brightness (sky + block light)
-
-        dispatcher.render(
-                entity,
-                0.0, // X position in world space
-                0.0, // Y position in world space
-                0.0, // Z position in world space
-                0.0F, // No head yaw
-                1.0F, // Partial tick (unused in GUI)
-                matrices,
-                MinecraftClient.getInstance().getBufferBuilders().getEntityVertexConsumers(),
-                lightOverride // Ensure maximum brightness for rendering
-        );
-
-        matrices.pop();
+        float angle = scale > 30 ? 192.5F : 165F;
+        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI)
+                .rotateY((float) Math.toRadians(angle));
+        Quaternionf cameraAngle = new Quaternionf().rotationX((float) Math.toRadians(18F));
+        context.enableScissor(x - scale, y - 2 * scale, x + scale, y + scale);
+        try {
+            InventoryScreen.drawEntity(context, x, y, scale, new Vector3f(), rotation, cameraAngle, preview);
+        } finally {
+            context.disableScissor();
+        }
     }
 
+    public AbstractNPCScreen(NPCEntity npc, int selected, int defaultSkin, int selectedVariantIndex,
+                             boolean follow, boolean stay, boolean battleBuddy, float wanderRadius) {
+        super(npc, Text.literal("Change NPC Variant"));
+        this.npc = npc;
+        this.selectedVariant = selected;
+        toRender = getSkinsToRender();
+        this.selectedVariantIndex = selectedVariantIndex;
+        this.originalVariant = NPCUtil.getSkins().indexOf(npc.getSkinManager().getIdSkin());
+        this.defaultSkin = defaultSkin;
+        this.follow = follow;
+        this.stay = stay;
+        this.battleBuddy = battleBuddy;
+        this.wanderRadius = Math.round(wanderRadius);
+    }
+    public AbstractNPCScreen(NPCEntity npc, int selected, int defaultSkin, int selectedVariantIndex,
+                             boolean follow, boolean stay) {
+        this(npc, selected, defaultSkin, selectedVariantIndex, follow, stay,
+                npc.isBattleBuddy(), npc.getWanderRadius());
+    }
 }

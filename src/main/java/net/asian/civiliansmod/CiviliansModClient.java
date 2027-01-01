@@ -4,6 +4,8 @@ import net.asian.civiliansmod.chat.NpcChat;
 import net.asian.civiliansmod.networking.CustomS2CNetworking;
 import net.asian.civiliansmod.networking.PlayerLanguagePayload;
 import net.asian.civiliansmod.util.FolderUtil;
+import net.asian.civiliansmod.custom_skins.SkinFolderManager;
+import net.asian.civiliansmod.entity.ModEntities;
 import net.asian.civiliansmod.util.NPCUtil;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -14,7 +16,6 @@ import net.asian.civiliansmod.model.NPCModel;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.util.Identifier;
 
 public class CiviliansModClient implements ClientModInitializer {
@@ -28,7 +29,9 @@ public class CiviliansModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        EntityRendererRegistry.register(CiviliansMod.NPC_ENTITY, NPCRenderer::new);
+        SkinFolderManager.register();
+
+        EntityRendererRegistry.register(ModEntities.NPC_ENTITY, NPCRenderer::new);
 
         EntityModelLayerRegistry.registerModelLayer(WIDE_ENTITY_MODEL_LAYER, () -> NPCModel.getTexturedModelData(false));
 
@@ -45,6 +48,7 @@ public class CiviliansModClient implements ClientModInitializer {
         });
 
         CustomS2CNetworking.intialize();
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> NPCUtil.clearSyncedSkins(client)));
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             String lang = client.getLanguageManager().getLanguage();

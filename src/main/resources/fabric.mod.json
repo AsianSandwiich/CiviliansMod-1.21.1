@@ -1,15 +1,18 @@
 {
   "schemaVersion": 1,
-  "id": "${mod_id}",
-  "name": "${mod_name}",
+  "id": "civiliansmod",
+  "name": "Civilians Mod",
   "version": "${version}",
-  "description": "${mod_description}",
+  "description": "A client and server side Minecraft mod introducing civilians.",
   "icon": "assets/civiliansmod/icon.png",
   "authors": [
     "AsianSandwiich"
   ],
+  "contributors": [
+    "RodoFire"
+  ],
   "contact": {
-    "homepage": "https://modrinth.com/mod/civiliansmod",
+    "homepage": "https://modrinth.com/mod/civilians",
     "sources": "https://github.com/AsianSandwiich/CiviliansMod-1.21.1"
   },
   "license": "MIT",
@@ -38,8 +41,7 @@
         "client and server"
       ],
       "links": {
-        "modmenu.modrinth": "https://modrinth.com/mod/civiliansmod"
-
+        "modmenu.modrinth": "https://modrinth.com/mod/civilians"
       },
       "update_checker": true
     }

@@ -11,9 +11,7 @@ import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Uuids;
-
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 
@@ -51,15 +49,8 @@ public record EditDialoguePayload(UUID npcUuid, String language, String chatReas
             }
             list.set(index, newDialogue);
         } else {
-            entity.getChatManager()
-                    .getDialogues()
-                    .computeIfAbsent(lang, i -> new HashMap<>())
-                    .computeIfAbsent(reason, o -> new ArrayList<>());
-
-            List<String> list = entity.getChatManager()
-                    .getDialogues()
-                    .get(lang)
-                    .get(reason);
+            List<String> list = entity.getChatManager().getTranslatedDialogues(lang)
+                    .computeIfAbsent(reason, key -> new ArrayList<>());
 
             while (list.size() <= index) {
                 list.add("...");

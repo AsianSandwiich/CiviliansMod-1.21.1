@@ -6,9 +6,8 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -18,11 +17,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 @Environment(EnvType.CLIENT)
 public class NPCUtil {
     public static final Map<Integer, SkinIdentifier> waitingSync = new HashMap<>();
+    public static final java.util.Set<Identifier> syncedSkinTextures = new java.util.HashSet<>();
+
+    public static void clearSyncedSkins(MinecraftClient client) {
+        waitingSync.clear();
+        syncedSkinTextures.forEach(client.getTextureManager()::destroyTexture);
+        syncedSkinTextures.clear();
+    }
 
 
     static final List<SkinIdentifier> skins = new ArrayList<>();
@@ -72,11 +79,15 @@ public class NPCUtil {
 
     public static SkinIdentifier getNPCTexture(int texture) {
         if (skins.isEmpty()) {
-            throw new IllegalStateException("No NPC skins are registered!");
+            CiviliansMod.LOGGER.error("Tried to get NPC skin but no skins are loaded!");
+            return new SkinIdentifier(Identifier.of("minecraft", "textures/entity/steve.png"), false, true);
         }
+
         if (texture < 0 || texture >= skins.size()) {
-            texture = Random.create().nextInt(skins.size());
+            CiviliansMod.LOGGER.warn("Invalid skin index {} (skins.size = {}). Using 0 as fallback.", texture, skins.size());
+            texture = 0;
         }
+
         return skins.get(texture);
     }
 
@@ -107,25 +118,28 @@ public class NPCUtil {
                 try {
                     InputStream stream = Files.newInputStream(file);
                     try {
-                        NativeImage image = NativeImage.read(stream);
+                        byte[] skin = stream.readAllBytes();
+                        stream.close();
+                        NativeImage image = NativeImage.read(skin);
                         if (image.getHeight() != 64 || image.getWidth() != 64) {
+                            image.close();
                             return;
                         }
+                        String textureName = "custom_skin_" + UUID.randomUUID();
                         NativeImageBackedTexture dynamicTexture = new NativeImageBackedTexture(image);
-                        skins.add(new SkinIdentifier(MinecraftClient.getInstance().getTextureManager().registerDynamicTexture(CiviliansMod.MOD_ID + "_custom_skin", dynamicTexture), slim, true));
-                        images.put(skins.getLast(), image.getBytes());
-                        System.out.println(i.getAndIncrement());
+                        Identifier textureId = Identifier.of(CiviliansMod.MOD_ID, textureName);
+                        MinecraftClient.getInstance().getTextureManager().registerTexture(textureId, dynamicTexture);
+                        skins.add(new SkinIdentifier(textureId, slim, true));
+                        images.put(skins.getLast(), skin);
+
                     } catch (Exception e) {
-                        CiviliansMod.LOGGER.error("error while converting skin files");
-                        e.printStackTrace();
+                        CiviliansMod.LOGGER.error("Error while converting skin files", e);
                     }
 
                 } catch (IOException e) {
-                    CiviliansMod.LOGGER.error("error while converting skin files");
-                    e.printStackTrace();
+                    CiviliansMod.LOGGER.error("Error while converting skin files", e);
                 }
             }
-
         });
     }
 

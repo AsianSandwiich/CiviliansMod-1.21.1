@@ -3,6 +3,7 @@ package net.asian.civiliansmod.gui;
 import net.asian.civiliansmod.entity.NPCEntity;
 import net.asian.civiliansmod.util.NPCUtil;
 import net.asian.civiliansmod.util.SkinIdentifier;
+import net.minecraft.util.Identifier;
 
 import java.util.List;
 import java.util.stream.IntStream;
@@ -20,8 +21,8 @@ public class SlimNPCScreen extends AbstractNPCScreen {
         super(npc, selected, originalVariant);
     }
 
-    public SlimNPCScreen(NPCEntity npc, int selected, int defaultSkin, int selectedVariantIndex) {
-        super(npc, selected, defaultSkin, selectedVariantIndex);
+    public SlimNPCScreen(NPCEntity npc, int selected, int defaultSkin, int selectedVariantIndex, boolean follow, boolean stay) {
+        super(npc, selected, defaultSkin, selectedVariantIndex, follow, stay);
     }
 
     @Override

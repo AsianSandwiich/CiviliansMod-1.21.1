@@ -18,6 +18,7 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.util.Identifier;
 
+
 public record ClientNpcSkinPayload(int npcId, boolean slim, byte[] skin) implements CustomPayload {
     public static final CustomPayload.Id<ClientNpcSkinPayload> ID = new CustomPayload.Id<>(Identifier.of(CiviliansMod.MOD_ID, "client_npc_skin_update"));
 
@@ -35,22 +36,21 @@ public record ClientNpcSkinPayload(int npcId, boolean slim, byte[] skin) impleme
 
     @Environment(EnvType.CLIENT)
     public void handlePacket(ClientPlayNetworking.Context context) {
-        //if (skin.length != 16384) return;
-
         ClientWorld clientWorld = context.player().clientWorld;
-
         Entity entityById = clientWorld.getEntityById(this.npcId);
-        System.out.println("p");
 
         try {
             NativeImage image = NativeImage.read(skin);
             if (image.getHeight() != 64 || image.getWidth() != 64) {
+                image.close();
                 return;
             }
+            String textureName = "synced_npc_skin_" + npcId;
             NativeImageBackedTexture dynamicTexture = new NativeImageBackedTexture(image);
-            Identifier skinIdentifier = MinecraftClient.getInstance().getTextureManager().registerDynamicTexture(CiviliansMod.MOD_ID + "_custom_skin", dynamicTexture);
-
-            image.close();
+            Identifier skinIdentifier = Identifier.of(CiviliansMod.MOD_ID, textureName);
+            var textures = MinecraftClient.getInstance().getTextureManager();
+            if (!NPCUtil.syncedSkinTextures.add(skinIdentifier)) textures.destroyTexture(skinIdentifier);
+            textures.registerTexture(skinIdentifier, dynamicTexture);
             SkinIdentifier skin1 = new SkinIdentifier(skinIdentifier, slim, true);
 
             if (entityById == null) {

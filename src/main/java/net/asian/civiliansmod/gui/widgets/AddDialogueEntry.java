@@ -27,7 +27,7 @@ public class AddDialogueEntry extends AbstractDialogueEntry {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (this.isMouseOver(mouseX, mouseY)) {
+        if (button == 0 && this.isMouseOver(mouseX, mouseY)) {
             this.onPress.onPress(this);
             return true;
         }

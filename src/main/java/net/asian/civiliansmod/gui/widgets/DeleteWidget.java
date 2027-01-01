@@ -17,11 +17,11 @@ public class DeleteWidget extends ButtonWidget {
     @Override
     protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
         if (isMouseOver(mouseX, mouseY)) {
-            context.setShaderColor(1.0f, 0, 0, 1.0f);
-            context.drawTexture(BUTTON_HOVERED, this.getX(), this.getY(), 0, 0, 0, this.width, this.height, this.width, this.height);
-            context.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+            context.setShaderColor(1.0F, 0.0F, 0.0F, 1.0F);
+            context.drawTexture(BUTTON_HOVERED, this.getX(), this.getY(), 0, 0,  this.width, this.height, this.width, this.height);
+            context.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         } else {
-            context.drawTexture(BUTTON, this.getX(), this.getY(), 0, 0, 0, this.width, this.height, this.width, this.height);
+            context.drawTexture(BUTTON, this.getX(), this.getY(), 0, 0,  this.width, this.height, this.width, this.height);
         }
     }
 

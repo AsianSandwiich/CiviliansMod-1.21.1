@@ -15,9 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LanguageOptionsScreen.class)
 public class LanguageOptionScreenMixin {
 
-    @Inject(method = "onDone", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MinecraftClient;setScreen(Lnet/minecraft/client/gui/screen/Screen;)V"))
+    @Inject(method = "onDone", at = @At("RETURN"))
     private void onDone(CallbackInfo ci) {
         String lang = MinecraftClient.getInstance().getLanguageManager().getLanguage();
+        if (MinecraftClient.getInstance().player == null || !ClientPlayNetworking.canSend(PlayerLanguagePayload.ID)) return;
         ClientPlayNetworking.send(new PlayerLanguagePayload(MinecraftClient.getInstance().player.getUuid(), lang));
     }
 
